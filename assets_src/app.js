@@ -1,6 +1,11 @@
-/* 工热刷题宝 v4.1 — 547 题全解析（第 3–12 章 + 考题池 + 模拟卷） */
+/* 工热刷题宝 v4.2 — 547 题全解析（第 3–12 章 + 考题池 + 模拟卷 + iOS Liquid Glass） */
 (function () {
   "use strict";
+
+  const IS_IOS_UI = !!(window.__IOS_NATIVE__ || /[?&]ios=1\b/.test(window.location.search || ""));
+  if (IS_IOS_UI && document.documentElement) {
+    document.documentElement.classList.add("ios-native");
+  }
 
   const QUESTIONS = window.THERMO_QUESTIONS || [];
   const FORMULAS = window.THERMO_FORMULAS || [];
@@ -362,16 +367,29 @@
     }
   }
 
-  function haptic(ms) {
+  function haptic(ms, kind) {
     if (!state.hapticEnabled) return;
     try {
-      if (window.AppBridge && typeof window.AppBridge.vibrate === "function") {
+      if (window.AppBridge && typeof window.AppBridge.haptic === "function") {
+        window.AppBridge.haptic(kind || (ms <= 10 ? "selection" : ms >= 22 ? "medium" : "light"));
+      } else if (window.AppBridge && typeof window.AppBridge.vibrate === "function") {
         window.AppBridge.vibrate(ms || 15);
       } else if (navigator.vibrate) {
         navigator.vibrate(ms || 15);
       }
     } catch (_) {}
   }
+
+  window.scrollActiveViewToTop = function () {
+    if (session.open) {
+      const carousel = document.getElementById("quiz-carousel");
+      const slide = carousel && carousel.children[session.index];
+      if (slide) slide.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const activeScreen = document.querySelector(".screen.active");
+    if (activeScreen) activeScreen.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -593,7 +611,7 @@
       }
     });
     saveState();
-    haptic(15);
+    haptic(15, "success");
     showToast(`已添加 ${filenames.length} 张笔记图片`);
     if (session.open) {
       const idx = session.queue.indexOf(qid);
@@ -859,15 +877,29 @@
   }
 
   /* ---------- Main Bottom Floating Dock Navigation ---------- */
+  const DOCK_TABS = ["home", "notebook", "formulas", "search", "settings"];
   window.switchMainTab = function (tab) {
+    const prevTab = currentMainTab;
     currentMainTab = tab;
     document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById("tab-" + tab);
     if (target) target.classList.add("active");
 
+    const dock = document.getElementById("floating-dock");
+    if (dock) {
+      const idx = Math.max(0, DOCK_TABS.indexOf(tab));
+      dock.style.setProperty("--dock-idx", String(idx));
+      if (prevTab !== tab && IS_IOS_UI) {
+        dock.classList.add("is-gliding");
+        clearTimeout(dock._glideTimer);
+        dock._glideTimer = setTimeout(() => dock.classList.remove("is-gliding"), 260);
+      }
+    }
+
     document.querySelectorAll("#floating-dock .nav-item").forEach((el) => {
       el.classList.toggle("active", el.getAttribute("data-tab") === tab);
     });
+    if (prevTab !== tab) haptic(8, "selection");
 
     if (tab === "home") renderHome();
     else if (tab === "notebook") renderNotebook();
@@ -1492,7 +1524,7 @@
     qs.selectedChoice = key;
     qs.revealed = true;
     const isRight = key === q.answer;
-    haptic(isRight ? 12 : 30);
+    haptic(isRight ? 12 : 30, isRight ? "success" : "error");
 
     const prev = state.records[qid];
     if (!prev) state.todayCount++;
@@ -1570,7 +1602,7 @@
     };
     saveState();
     updateBadges();
-    haptic(15);
+    haptic(15, status === "mastered" ? "success" : status === "wrong" ? "error" : "warning");
 
     const idx = session.queue.indexOf(qid);
     if (idx >= 0) renderSlideAt(idx, true);
@@ -1615,7 +1647,7 @@
       state.favorites[qid] = true;
       showToast("已加入收藏夹");
     }
-    haptic(15);
+    haptic(12, "light");
     saveState();
     updateQuizChrome();
   };
@@ -2112,7 +2144,7 @@
         <div class="preview-box md-content">${previewFormula}</div>
       </div>
 
-      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">v4.1.0 · ${QUESTIONS.length} 题</span></div>
+      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">v4.2.0${IS_IOS_UI ? " · iOS Liquid Glass" : ""} · ${QUESTIONS.length} 题</span></div>
       <div class="settings-group">
         <div class="num-tab" style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
           已刷 ${st.practiced} 题 · 收藏 ${st.favCount} 题 · 笔记 ${st.noteCount} 题 · ${imgStatsText}

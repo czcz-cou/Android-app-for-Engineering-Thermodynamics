@@ -2331,3 +2331,318 @@ input, textarea {
   border-radius: 50%;
   margin-right: 4px;
 }
+
+/* Default hidden on Android/Web; activated exclusively on iPhone/iOS */
+.ios-top-vignette,
+.dock-liquid-lens {
+  display: none;
+}
+
+/* =========================================================
+   iPHONE 17 & iOS 26 LIQUID GLASS EXCLUSIVE LAYER
+   Activated only under html.ios-native (zero Android impact)
+   ========================================================= */
+html.ios-native {
+  --lg-surface: rgba(255, 255, 255, 0.56);
+  --lg-surface-strong: rgba(255, 255, 255, 0.72);
+  --lg-lens-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(236, 244, 255, 0.64) 100%);
+  --lg-border: rgba(255, 255, 255, 0.78);
+  --lg-rim-top: rgba(255, 255, 255, 0.96);
+  --lg-rim-bottom: rgba(15, 23, 42, 0.08);
+  --lg-shadow: 0 12px 34px rgba(15, 23, 42, 0.12), 0 2px 8px rgba(15, 23, 42, 0.05);
+  --lg-lens-shadow: 0 3px 12px rgba(0, 113, 227, 0.14), inset 0 1px 0.5px rgba(255, 255, 255, 0.95), inset 0 -0.5px 1px rgba(0, 113, 227, 0.12);
+  --lg-vignette-from: rgba(255, 255, 255, 0.92);
+  --lg-vignette-mid: rgba(255, 255, 255, 0.52);
+  --lg-pill-primary: linear-gradient(180deg, #1E90FF 0%, #0071E3 100%);
+}
+
+html.ios-native[data-theme="dark"] {
+  color-scheme: dark;
+  --lg-surface: rgba(34, 34, 40, 0.58);
+  --lg-surface-strong: rgba(30, 30, 36, 0.76);
+  --lg-lens-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.11) 100%);
+  --lg-border: rgba(255, 255, 255, 0.18);
+  --lg-rim-top: rgba(255, 255, 255, 0.32);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.45);
+  --lg-shadow: 0 14px 40px rgba(0, 0, 0, 0.56), 0 2px 10px rgba(0, 0, 0, 0.35);
+  --lg-lens-shadow: 0 4px 14px rgba(0, 0, 0, 0.34), inset 0 1px 0.5px rgba(255, 255, 255, 0.36), inset 0 -0.5px 1px rgba(255, 255, 255, 0.08);
+  --lg-vignette-from: rgba(0, 0, 0, 0.88);
+  --lg-vignette-mid: rgba(0, 0, 0, 0.42);
+  --lg-pill-primary: linear-gradient(180deg, #2E9BFF 0%, #0A84FF 100%);
+}
+
+/* Soft Dynamic Island / Status Bar Atmospheric Vignette */
+html.ios-native .ios-top-vignette {
+  display: block;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(20px + env(safe-area-inset-top, 0px));
+  background: linear-gradient(180deg, var(--lg-vignette-from) 0%, var(--lg-vignette-mid) 65%, transparent 100%);
+  pointer-events: none;
+  z-index: 35;
+}
+
+/* Authentic iOS 26 Floating Liquid Glass Capsule Dock with Sliding Lens */
+html.ios-native .floating-dock {
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  height: 66px;
+  padding: 5px;
+  background: var(--lg-surface);
+  backdrop-filter: blur(34px) saturate(230%) brightness(1.05);
+  -webkit-backdrop-filter: blur(34px) saturate(230%) brightness(1.05);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: var(--lg-shadow), inset 0 1px 0.5px var(--lg-rim-top), inset 0 -0.5px 1px var(--lg-rim-bottom);
+  overflow: hidden;
+}
+
+html.ios-native[data-theme="dark"] .floating-dock {
+  backdrop-filter: blur(38px) saturate(210%) brightness(1.12);
+  -webkit-backdrop-filter: blur(38px) saturate(210%) brightness(1.12);
+}
+
+html.ios-native .dock-liquid-lens {
+  display: block;
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 5px;
+  width: calc((100% - 10px) / 5);
+  border-radius: 999px;
+  background: var(--lg-lens-bg);
+  box-shadow: var(--lg-lens-shadow);
+  pointer-events: none;
+  z-index: 0;
+  transform: translate3d(calc(var(--dock-idx, 0) * 100%), 0, 0);
+  transition: transform 0.44s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.2s ease;
+  will-change: transform;
+}
+
+html.ios-native .floating-dock.is-gliding .dock-liquid-lens {
+  transform: translate3d(calc(var(--dock-idx, 0) * 100%), 0, 0) scale(1.05, 0.94);
+}
+
+html.ios-native .floating-dock .nav-item {
+  z-index: 1;
+  background: transparent !important;
+  opacity: 0.78;
+}
+
+html.ios-native .floating-dock .nav-item.active {
+  color: var(--primary);
+  opacity: 1;
+}
+
+html.ios-native .floating-dock .nav-item:active {
+  transform: scale(0.91);
+}
+
+/* Home Header Progress Ring & Cards: Concentric iPhone Squircle Feel */
+html.ios-native .page-title {
+  letter-spacing: -0.65px;
+}
+
+html.ios-native .header-ring-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--lg-surface);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+html.ios-native .hero-card,
+html.ios-native .syllabus-card,
+html.ios-native .grouped-card,
+html.ios-native .settings-group {
+  border-radius: 22px;
+}
+
+html.ios-native[data-theme="dark"] .hero-card,
+html.ios-native[data-theme="dark"] .syllabus-card,
+html.ios-native[data-theme="dark"] .grouped-card,
+html.ios-native[data-theme="dark"] .settings-group {
+  box-shadow: inset 0 0.75px 0 rgba(255, 255, 255, 0.09);
+}
+
+/* Search Box & Filter Chips in Liquid Glass */
+html.ios-native .search-box {
+  border-radius: 999px;
+  background: var(--lg-surface-strong);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06), inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+html.ios-native .filter-chip {
+  background: var(--lg-surface-strong);
+  border: 0.5px solid var(--lg-border);
+  box-shadow: inset 0 0.5px 0 var(--lg-rim-top);
+}
+
+html.ios-native .filter-chip.active {
+  background: var(--lg-pill-primary);
+  border-color: transparent;
+  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.36);
+}
+
+/* =========================================================
+   iOS 26 LIQUID GLASS FLOATING QUIZ CHROME
+   Scrollable slides glide cleanly underneath top & bottom glass
+   ========================================================= */
+html.ios-native #quiz-view {
+  position: fixed;
+}
+
+html.ios-native .quiz-hero-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) max(14px, calc((100% - 820px) / 2)) 11px max(18px, calc((100% - 820px) / 2));
+  background: var(--lg-surface);
+  backdrop-filter: blur(32px) saturate(220%);
+  -webkit-backdrop-filter: blur(32px) saturate(220%);
+  border-bottom: 0.5px solid var(--lg-border);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06), inset 0 -0.5px 0 var(--lg-rim-bottom);
+}
+
+/* Unified Liquid Glass Action Capsule Cluster (iOS 26 Toolbar Pill) */
+html.ios-native .quiz-hero-actions {
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--lg-surface-strong);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08), inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+html.ios-native .glass-icon-btn {
+  width: 34px;
+  height: 34px;
+  background: transparent;
+}
+
+html.ios-native .glass-icon-btn.close-btn {
+  background: rgba(120, 120, 128, 0.12);
+}
+
+html.ios-native .glass-icon-btn.active {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+html.ios-native .quiz-progress-track {
+  position: absolute;
+  top: calc(62px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  z-index: 16;
+  height: 2.5px;
+  background: transparent;
+}
+
+html.ios-native .q-slide {
+  padding-top: calc(76px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Floating Liquid Glass Bottom Quiz Capsule */
+html.ios-native .quiz-footer {
+  position: absolute;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  right: 0;
+  margin-left: auto;
+  margin-right: auto;
+  width: min(calc(100% - 24px), 440px);
+  z-index: 15;
+  padding: 6px;
+  gap: 6px;
+  border-radius: 999px;
+  background: var(--lg-surface);
+  backdrop-filter: blur(34px) saturate(230%) brightness(1.05);
+  -webkit-backdrop-filter: blur(34px) saturate(230%) brightness(1.05);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: var(--lg-shadow), inset 0 1px 0.5px var(--lg-rim-top), inset 0 -0.5px 1px var(--lg-rim-bottom);
+}
+
+html.ios-native[data-theme="dark"] .quiz-footer {
+  backdrop-filter: blur(38px) saturate(210%) brightness(1.12);
+  -webkit-backdrop-filter: blur(38px) saturate(210%) brightness(1.12);
+}
+
+html.ios-native .quiz-footer .foot-btn {
+  height: 44px;
+  padding: 0 14px;
+  background: rgba(120, 120, 128, 0.11);
+}
+
+html.ios-native .quiz-footer .foot-btn.sheet-trigger {
+  background: transparent;
+  padding: 0 12px;
+}
+
+html.ios-native .quiz-footer .foot-btn.primary {
+  background: var(--lg-pill-primary);
+  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.30), inset 0 1px 0.5px rgba(255, 255, 255, 0.38);
+}
+
+/* Primary Reveal & Collapse Pills with Specular Glass Depth */
+html.ios-native .btn-primary-full {
+  border-radius: 999px;
+  background: var(--lg-pill-primary);
+  box-shadow: 0 6px 18px rgba(0, 113, 227, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.38);
+}
+
+html.ios-native .btn-ghost-full {
+  border-radius: 999px;
+  background: var(--lg-surface-strong);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+html.ios-native .btn-collapse-mini {
+  background: var(--lg-surface-strong);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+/* Detached Concentric iOS 26 Floating Liquid Glass Sheet Modal */
+html.ios-native .sheet-panel {
+  width: min(calc(100% - 20px), 680px);
+  margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: 34px;
+  padding: 12px 18px 20px;
+  background: var(--lg-surface-strong);
+  backdrop-filter: blur(40px) saturate(220%);
+  -webkit-backdrop-filter: blur(40px) saturate(220%);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: var(--lg-shadow), inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+/* Liquid Glass Toast & Lightbox Dock */
+html.ios-native .toast {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  background: var(--lg-surface-strong);
+  color: var(--text);
+  backdrop-filter: blur(32px) saturate(220%);
+  -webkit-backdrop-filter: blur(32px) saturate(220%);
+  border: 0.75px solid var(--lg-border);
+  box-shadow: var(--lg-shadow), inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+html.ios-native .lb-btn {
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(24px) saturate(200%);
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  border: 0.75px solid rgba(255, 255, 255, 0.30);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.35);
+}

@@ -56,16 +56,21 @@ final class NoteImageSchemeHandler: NSObject, WKURLSchemeHandler {
         urlSchemeTask.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {
-        // Synchronous local disk read completes immediately.
-    }
+    func webView(_ webView: WKWebView, stop urlSchemeTask: WKURLSchemeTask) {}
 }
 
-// MARK: - Main Full-Bleed WKWebView Controller
-final class WebViewController: UIViewController {
+// MARK: - Main Full-Bleed WKWebView Controller (iPhone 17 & iOS 26 Liquid Glass Optimized)
+final class WebViewController: UIViewController, UIScrollViewDelegate {
     private var webView: WKWebView!
+    private var statusBarTapProxy: UIScrollView!
     private var statusBarStyle: UIStatusBarStyle = .darkContent
     private var pendingNoteQid: String?
+
+    // Pre-warmed Taptic Engine generators for <1ms crisp iPhone haptics
+    private let selectionHaptic = UISelectionFeedbackGenerator()
+    private let lightImpact = UIImpactFeedbackGenerator(style: .light)
+    private let mediumImpact = UIImpactFeedbackGenerator(style: .medium)
+    private let notifHaptic = UINotificationFeedbackGenerator()
 
     private let ioQueue = DispatchQueue(label: "com.thermo.quizapp.io", qos: .userInitiated)
     private let stateFileName = "thermo_study_state.json"
@@ -91,11 +96,48 @@ final class WebViewController: UIViewController {
         statusBarStyle
     }
 
+    override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation {
+        .fade
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .white
+        view.backgroundColor = .systemBackground
+        setupStatusBarTapToTop()
         setupWebView()
+        prepareHaptics()
         loadBundledApp()
+    }
+
+    private func prepareHaptics() {
+        selectionHaptic.prepare()
+        lightImpact.prepare()
+        mediumImpact.prepare()
+        notifHaptic.prepare()
+    }
+
+    /// Official iOS pattern: tapping the Dynamic Island / status bar invokes scrollViewShouldScrollToTop
+    /// without blocking any interactive controls near the top of the screen.
+    private func setupStatusBarTapToTop() {
+        let proxy = UIScrollView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
+        proxy.contentSize = CGSize(width: 1, height: 20)
+        proxy.contentOffset = CGPoint(x: 0, y: 5)
+        proxy.scrollsToTop = true
+        proxy.isUserInteractionEnabled = false
+        proxy.alpha = 0.01
+        proxy.delegate = self
+        view.addSubview(proxy)
+        self.statusBarTapProxy = proxy
+    }
+
+    func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+        if scrollView === statusBarTapProxy {
+            selectionHaptic.selectionChanged()
+            selectionHaptic.prepare()
+            webView?.evaluateJavaScript("window.scrollActiveViewToTop && window.scrollActiveViewToTop();", completionHandler: nil)
+            return false
+        }
+        return false
     }
 
     private func setupWebView() {
@@ -121,9 +163,12 @@ final class WebViewController: UIViewController {
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.translatesAutoresizingMaskIntoConstraints = false
         wv.isOpaque = true
-        wv.backgroundColor = .white
-        wv.scrollView.backgroundColor = .white
+        wv.backgroundColor = .systemBackground
+        wv.underPageBackgroundColor = .systemBackground
+        wv.scrollView.backgroundColor = .systemBackground
         wv.scrollView.bounces = false
+        wv.scrollView.scrollsToTop = false
+        wv.scrollView.keyboardDismissMode = .interactive
         wv.scrollView.contentInsetAdjustmentBehavior = .never
         wv.allowsBackForwardNavigationGestures = false
         wv.allowsLinkPreview = false
@@ -168,7 +213,7 @@ final class WebViewController: UIViewController {
         ])
     }
 
-    // MARK: - Synchronous Bridge Bootstrap (100% parity with Android AppBridge)
+    // MARK: - Synchronous Bridge Bootstrap (100% Android parity + iPhone Liquid Glass hooks)
     private func readInitialStateString() -> String {
         guard let data = try? Data(contentsOf: stateFileURL),
               let text = String(data: data, encoding: .utf8) else {
@@ -214,6 +259,14 @@ final class WebViewController: UIViewController {
           window.__IOS_INITIAL_STATE__ = \(initialStateJS);
           window.__IOS_STORAGE_STATS__ = \(initialStatsJS);
           window.__IOS_NATIVE__ = true;
+          function markIosClass() {
+            if (document.documentElement) {
+              document.documentElement.classList.add("ios-native");
+            }
+          }
+          markIosClass();
+          document.addEventListener("DOMContentLoaded", markIosClass, { once: true });
+
           function post(payload) {
             try {
               window.webkit.messageHandlers.iosBridge.postMessage(payload);
@@ -247,6 +300,9 @@ final class WebViewController: UIViewController {
             vibrate: function(ms) {
               post({ action: "vibrate", ms: Number(ms || 15) });
             },
+            haptic: function(kind) {
+              post({ action: "haptic", kind: String(kind || "selection") });
+            },
             setThemeBar: function(hexColor, lightIcons) {
               post({ action: "setThemeBar", hexColor: String(hexColor || "#FFFFFF"), lightIcons: !!lightIcons });
             },
@@ -273,6 +329,29 @@ final class WebViewController: UIViewController {
         let g = CGFloat((val >> 8) & 0xFF) / 255.0
         let b = CGFloat(val & 0xFF) / 255.0
         return UIColor(red: r, green: g, blue: b, alpha: 1.0)
+    }
+
+    private func triggerHaptic(kind: String) {
+        switch kind {
+        case "selection":
+            selectionHaptic.selectionChanged()
+            selectionHaptic.prepare()
+        case "medium":
+            mediumImpact.impactOccurred()
+            mediumImpact.prepare()
+        case "success":
+            notifHaptic.notificationOccurred(.success)
+            notifHaptic.prepare()
+        case "warning":
+            notifHaptic.notificationOccurred(.warning)
+            notifHaptic.prepare()
+        case "error":
+            notifHaptic.notificationOccurred(.error)
+            notifHaptic.prepare()
+        default:
+            lightImpact.impactOccurred()
+            lightImpact.prepare()
+        }
     }
 }
 
@@ -315,20 +394,31 @@ extension WebViewController: WKScriptMessageHandler {
                 }
             }
 
+        case "haptic":
+            let kind = body["kind"] as? String ?? "selection"
+            triggerHaptic(kind: kind)
+
         case "vibrate":
             let ms = body["ms"] as? Int ?? 15
-            let style: UIImpactFeedbackGenerator.FeedbackStyle = ms >= 20 ? .medium : .light
-            let gen = UIImpactFeedbackGenerator(style: style)
-            gen.prepare()
-            gen.impactOccurred()
+            if ms <= 10 {
+                triggerHaptic(kind: "selection")
+            } else if ms >= 22 {
+                triggerHaptic(kind: "medium")
+            } else {
+                triggerHaptic(kind: "light")
+            }
 
         case "setThemeBar":
             let hex = body["hexColor"] as? String ?? "#FFFFFF"
             let lightIcons = body["lightIcons"] as? Bool ?? true
             statusBarStyle = lightIcons ? .darkContent : .lightContent
+            let uiStyle: UIUserInterfaceStyle = lightIcons ? .light : .dark
+            overrideUserInterfaceStyle = uiStyle
+            view.window?.overrideUserInterfaceStyle = uiStyle
             if let color = parseHexColor(hex) {
                 view.backgroundColor = color
                 webView.backgroundColor = color
+                webView.underPageBackgroundColor = color
                 webView.scrollView.backgroundColor = color
             }
             setNeedsStatusBarAppearanceUpdate()
@@ -390,6 +480,7 @@ extension WebViewController: PHPickerViewControllerDelegate {
             guard let self = self, !savedNames.isEmpty else { return }
             savedNames.sort()
             self.syncStorageStatsToJS()
+            self.triggerHaptic(kind: "success")
             guard let namesData = try? JSONSerialization.data(withJSONObject: savedNames),
                   let namesJSON = String(data: namesData, encoding: .utf8) else { return }
             let js = "window.onNativeNoteImagesAdded && window.onNativeNoteImagesAdded(\(self.jsQuoted(qid)), \(namesJSON));"
