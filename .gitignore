@@ -3,12 +3,18 @@
 *.jks
 *.p12
 *.apk
+*.ipa
 *.idsig
 
 # Generated build artifacts & duplicated web assets
 build/
 android/assets/www/
 assets_src/data_bundle.js
+ios/build/
+ios/ThermoQuizApp/www/
+ios/ThermoQuizApp.xcodeproj/
+ios/ThermoQuizApp/Info.plist
+ios/ThermoQuizApp/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png
 
 # Python & OS clutter
 __pycache__/

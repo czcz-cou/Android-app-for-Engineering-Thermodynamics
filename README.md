@@ -1,6 +1,6 @@
-# 工热刷题宝 · Engineering Thermodynamics Android App
+# 工热刷题宝 · Engineering Thermodynamics App (Android & iOS)
 
-一款面向《工程热力学》考研与课程复习的**全离线 Android 刷题应用**（包名：`com.thermo.quizapp`，当前版本 `v4.1.0`）。
+一款面向《工程热力学》考研与课程复习的**全离线跨平台刷题应用（Android + iOS）**（包名：`com.thermo.quizapp`，当前版本 `v4.1.0`）。
 
 ## 核心特性
 
@@ -29,7 +29,13 @@ ThermoQuizApp/
 │   ├── figures/                              # 103 张原书高清插图与解答示意图
 │   ├── vendor/                               # 离线开源库（Lucide SVG 图标、Panzoom）
 │   └── katex/                                # 离线 KaTeX（仅保留 .woff2 字体）
-├── build_apk.py                              # 一键打包、zipalign 与 apksigner 签名脚本
+├── build_apk.py                              # Android 一键打包、zipalign 与 apksigner 签名脚本
+├── ios/
+│   ├── project.yml                           # XcodeGen iOS 原生工程配置（iOS 15.0+）
+│   ├── prepare_ios_assets.py                 # 打包 www 题库资源与 1024x1024 iOS 图标
+│   └── ThermoQuizApp/                        # Swift WKWebView 容器、PHPicker 与原生桥接
+├── .github/workflows/
+│   └── build-ios-ipa.yml                     # GitHub Actions macOS 云端自动编译无签名 .ipa
 └── .gitignore                                # 忽略签名密钥、编译产物与自动生成文件
 ```
 
@@ -50,3 +56,11 @@ python -m http.server 8765 --bind 127.0.0.1 --directory assets_src
 ```bash
 python build_apk.py
 ```
+
+## 构建与安装 iOS IPA（iPhone 侧载）
+
+仓库已配置 GitHub Actions 工作流（`.github/workflows/build-ios-ipa.yml`），在 `macos-latest` 上自动生成无签名 `ThermoQuiz_v4.1.0_iOS_unsigned.ipa` 并上传到 Actions 产物及对应的 GitHub Release。
+
+1. 在 GitHub Releases 或 Actions 下载 `ThermoQuiz_v4.1.0_iOS_unsigned.ipa`。
+2. 在 Windows/Mac 上使用 **Sideloadly** 或 **SideStore**（使用个人 Apple ID）将该 `.ipa` 签名安装到 iPhone（如 iPhone 17）。
+3. 首次打开前在 iPhone「设置 → 通用 → VPN 与设备管理」中信任你的 Apple ID 开发者证书即可。

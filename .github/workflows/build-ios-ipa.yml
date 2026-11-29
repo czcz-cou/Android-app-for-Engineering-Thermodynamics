@@ -1,0 +1,101 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+    inputs:
+      attach_to_release:
+        description: "Attach built .ipa to matching GitHub Release (e.g. v4.1.0)"
+        required: false
+        default: true
+        type: boolean
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/**"
+      - "assets_src/**"
+      - ".github/workflows/build-ios-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Prepare bundled web assets and iOS AppIcon
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 ios/prepare_ios_assets.py
+
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+
+      - name: Build unsigned Release .app (iphoneos)
+        run: |
+          xcodebuild \
+            -project ios/ThermoQuizApp.xcodeproj \
+            -scheme ThermoQuizApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath ios/build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            clean build
+
+      - name: Package Payload into unsigned .ipa and verify contents
+        id: pkg
+        run: |
+          VERSION=$(grep 'MARKETING_VERSION:' ios/project.yml | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          IPA_NAME="ThermoQuiz_v${VERSION}_iOS_unsigned.ipa"
+          APP_PATH="ios/build/DerivedData/Build/Products/Release-iphoneos/ThermoQuizApp.app"
+          test -d "$APP_PATH"
+          rm -rf ios/build/ipa_stage
+          mkdir -p ios/build/ipa_stage/Payload
+          cp -R "$APP_PATH" ios/build/ipa_stage/Payload/
+          (cd ios/build/ipa_stage && zip -qry "../${IPA_NAME}" Payload)
+          IPA_PATH="ios/build/${IPA_NAME}"
+          ls -lh "$IPA_PATH"
+          python3 - <<PY
+          import zipfile
+          with zipfile.ZipFile("${IPA_PATH}") as z:
+              names = z.namelist()
+              assert any(n.endswith("ThermoQuizApp.app/www/index.html") for n in names), "Missing www/index.html"
+              assert any(n.endswith("ThermoQuizApp.app/www/data_bundle.js") for n in names), "Missing www/data_bundle.js"
+              figs = [n for n in names if "ThermoQuizApp.app/www/figures/" in n and not n.endswith("/")]
+              print(f"Verified IPA: {len(names)} entries, {len(figs)} figures bundled.")
+              assert len(figs) >= 100, f"Unexpected figure count: {len(figs)}"
+          PY
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "ipa_name=${IPA_NAME}" >> "$GITHUB_OUTPUT"
+          echo "ipa_path=${IPA_PATH}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload .ipa as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pkg.outputs.ipa_name }}
+          path: ${{ steps.pkg.outputs.ipa_path }}
+          retention-days: 90
+
+      - name: Attach .ipa to matching GitHub Release (if tag exists)
+        if: ${{ github.event_name == 'push' || inputs.attach_to_release }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.pkg.outputs.version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${{ steps.pkg.outputs.ipa_path }}" --clobber
+            echo "Uploaded ${{ steps.pkg.outputs.ipa_name }} to Release $TAG."
+          else
+            echo "Release $TAG does not exist yet; skipping release upload."
+          fi
