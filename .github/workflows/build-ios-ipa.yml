@@ -31,8 +31,9 @@ jobs:
 
       - name: Prepare bundled web assets and iOS AppIcon
         run: |
-          python3 -m pip install --quiet pillow
-          python3 ios/prepare_ios_assets.py
+          python3 -m venv /tmp/ios_venv
+          /tmp/ios_venv/bin/pip install --quiet pillow
+          /tmp/ios_venv/bin/python ios/prepare_ios_assets.py
 
       - name: Generate Xcode project
         working-directory: ios
