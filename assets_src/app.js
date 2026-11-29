@@ -973,57 +973,16 @@
     }
   }
 
-  function buildIosMorphFacade(sourceEl, rect) {
-    const facade = document.getElementById("ios-morph-facade");
-    if (!facade) return null;
-    facade.innerHTML = "";
-    if (!sourceEl || !rect || rect.width < 24 || rect.height < 24) return null;
-    const clone = sourceEl.cloneNode(true);
-    clone.removeAttribute("id");
-    clone.removeAttribute("onclick");
-    clone.classList.remove("ios-card-flying", "ios-card-landed");
-    clone.style.margin = "0";
-    clone.style.width = `${rect.width}px`;
-    clone.style.height = `${rect.height}px`;
-    clone.style.boxShadow = "none";
-    clone.style.borderColor = "transparent";
-    clone.style.background = "transparent";
-    clone.style.transform = "none";
-    clone.style.opacity = "1";
-    clone.style.pointerEvents = "none";
-    facade.appendChild(clone);
-    return facade;
-  }
-
-  function computeIosSurfaceMatrix(rect, vw, vh) {
+  function computeIosZoomMotion(rect, vw, vh) {
     if (!rect || rect.width < 24 || rect.height < 24 || rect.bottom < 0 || rect.top > vh) {
-      const w = vw * 0.88;
-      const h = vh * 0.72;
-      const left = (vw - w) / 2;
-      const top = (vh - h) / 2;
-      return {
-        tx: left,
-        ty: top,
-        sx: w / vw,
-        sy: h / vh,
-        cx: vw / 2,
-        cy: vh / 2,
-        hasCard: false
-      };
+      return { dx: 0, dy: 34, scale: 0.80 };
     }
-    const left = Math.max(0, Math.min(vw - 24, rect.left));
-    const top = Math.max(0, Math.min(vh - 24, rect.top));
-    const w = Math.max(24, Math.min(vw, rect.width));
-    const h = Math.max(24, Math.min(vh, rect.height));
-    return {
-      tx: left,
-      ty: top,
-      sx: w / vw,
-      sy: h / vh,
-      cx: left + w / 2,
-      cy: top + h / 2,
-      hasCard: true
-    };
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = Math.round((cx - vw / 2) * 0.42);
+    const dy = Math.round((cy - vh / 2) * 0.48);
+    const scale = rect.width > vw * 0.7 ? 0.78 : 0.70;
+    return { dx, dy, scale };
   }
 
   function openQuizWithMorph(sourceEl) {
@@ -1050,49 +1009,21 @@
     isMorphing = true;
     qv.setAttribute("aria-hidden", "false");
     qv.style.transition = "none";
-    qv.classList.remove("morph-entered", "ios-pulling", "ios-morph-transparent");
+    qv.classList.remove("morph-entered", "ios-pulling");
     qv.classList.add("open", "is-morphing", "morph-entering");
 
     // Align active slide once at full viewport width
     scrollCarouselToIndex(session.index, false);
 
     if (IS_IOS_UI) {
-      // Pure-GPU Shared-Surface + Card Facade Crossfade Morph (Zero clipped buttons, locked 120fps)
-      const layer = document.getElementById("ios-morph-layer");
-      const surf = document.getElementById("ios-morph-surface");
-      const m = computeIosSurfaceMatrix(rect, vw, vh);
-      const facade = m.hasCard && canMorph ? buildIosMorphFacade(sourceEl, rect) : null;
-
-      if (canMorph && m.hasCard) {
-        sourceEl.classList.add("ios-card-flying");
-      }
-
-      if (layer && surf) {
-        const rx = m.hasCard ? Math.min(96, Math.round(22 / Math.max(0.15, m.sx))) : 34;
-        const ry = m.hasCard ? Math.min(130, Math.round(22 / Math.max(0.15, m.sy))) : 34;
-        layer.classList.add("active");
-        surf.style.transition = "none";
-        surf.style.borderRadius = `${rx}px / ${ry}px`;
-        surf.style.opacity = "1";
-        surf.style.transform = `translate3d(${m.tx.toFixed(1)}px, ${m.ty.toFixed(1)}px, 0) scale(${m.sx.toFixed(4)}, ${m.sy.toFixed(4)})`;
-        if (facade) {
-          facade.style.transition = "none";
-          facade.style.left = `${rect.left.toFixed(1)}px`;
-          facade.style.top = `${rect.top.toFixed(1)}px`;
-          facade.style.width = `${rect.width.toFixed(1)}px`;
-          facade.style.height = `${rect.height.toFixed(1)}px`;
-          facade.style.opacity = "1";
-          facade.style.transform = "translate3d(0px, 0px, 0) scale(1)";
-        }
-      }
-
-      // Quiz view blooms cleanly at crisp 1:1 typography inside the expanding card surface
-      const qdx = Math.round((m.cx - vw / 2) * 0.14);
-      const qdy = Math.round((m.cy - vh / 2) * 0.16) + 18;
-      qv.classList.add("ios-morph-transparent");
-      qv.style.transformOrigin = "50% 45%";
-      qv.style.transform = `translate3d(${qdx}px, ${qdy}px, 0) scale(0.945)`;
-      qv.style.opacity = "0";
+      // iOS 26 Native ZoomNavigationTransition: direct real-content spring zoom from card quadrant
+      // Zero blank white box, zero sliced buttons, zero missing-card hole, locked 120fps GPU
+      const zm = computeIosZoomMotion(rect, vw, vh);
+      qv.style.transformOrigin = "50% 50%";
+      qv.style.borderRadius = "38px";
+      qv.style.boxShadow = "0 24px 72px rgba(15, 23, 42, 0.24)";
+      qv.style.opacity = "0.28";
+      qv.style.transform = `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`;
       haptic(10, "light");
 
       requestAnimationFrame(() => {
@@ -1100,20 +1031,13 @@
           backdrop.classList.add("open");
           appEl.classList.add("behind-quiz");
 
-          if (surf) {
-            surf.style.transition = "transform 0.42s cubic-bezier(0.20, 1.04, 0.34, 1), border-radius 0.34s ease";
-            surf.style.transform = "translate3d(0px, 0px, 0) scale(1, 1)";
-            surf.style.borderRadius = "0px";
-          }
-          if (facade) {
-            const liftY = Math.max(-44, Math.min(24, Math.round(70 - rect.top) * 0.25));
-            facade.style.transition = "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease-out";
-            facade.style.transform = `translate3d(0px, ${liftY}px, 0) scale(1.06)`;
-            facade.style.opacity = "0";
-          }
-
-          qv.style.transition = "transform 0.38s cubic-bezier(0.20, 1.02, 0.34, 1) 0.05s, opacity 0.20s ease-out 0.06s";
+          qv.style.transition = [
+            "transform 0.40s cubic-bezier(0.22, 1.035, 0.36, 1)",
+            "border-radius 0.34s cubic-bezier(0.22, 1, 0.36, 1)",
+            "opacity 0.09s ease-out"
+          ].join(", ");
           qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
+          qv.style.borderRadius = "0px";
           qv.style.opacity = "1";
 
           qv.classList.remove("morph-entering");
@@ -1121,19 +1045,11 @@
 
           setTimeout(() => {
             if (!session.open) return;
-            qv.classList.remove("is-morphing", "ios-morph-transparent");
+            qv.classList.remove("is-morphing");
             qv.style.cssText = "";
-            if (layer) {
-              layer.classList.remove("active");
-              if (surf) surf.style.cssText = "";
-              if (facade) {
-                facade.style.cssText = "";
-                facade.innerHTML = "";
-              }
-            }
             isMorphing = false;
             hydrateWindowAround(session.index);
-          }, 445);
+          }, 420);
         });
       });
       return;
@@ -1180,8 +1096,6 @@
     const vh = Math.max(window.innerHeight || 640, 1);
 
     if (IS_IOS_UI) {
-      const layer = document.getElementById("ios-morph-layer");
-      const surf = document.getElementById("ios-morph-surface");
       const liveCard = findLiveSourceCard();
       let liveRect = session.sourceRect;
       if (liveCard && typeof liveCard.getBoundingClientRect === "function") {
@@ -1190,43 +1104,15 @@
           liveRect = { top: r.top, left: r.left, width: r.width, height: r.height };
         }
       }
-      const m = computeIosSurfaceMatrix(liveRect, vw, vh);
-      const facade = m.hasCard && liveCard ? buildIosMorphFacade(liveCard, liveRect) : null;
-
-      // Start surface from fullscreen OR seamlessly from user's current pull-down rect
-      if (layer && surf) {
-        layer.classList.add("active");
-        surf.style.transition = "none";
-        if (fromPullState) {
-          const ps = fromPullState.scale || 0.88;
-          const pty = Math.round((fromPullState.dy || 96) * 0.34);
-          const pl = (vw * (1 - ps)) / 2;
-          const pt = (vh * (1 - ps)) * 0.42 + pty;
-          surf.style.borderRadius = `${Math.round(fromPullState.radius || 34)}px`;
-          surf.style.transform = `translate3d(${pl.toFixed(1)}px, ${pt.toFixed(1)}px, 0) scale(${ps.toFixed(4)}, ${ps.toFixed(4)})`;
-        } else {
-          surf.style.borderRadius = "0px";
-          surf.style.transform = "translate3d(0px, 0px, 0) scale(1, 1)";
-        }
-        surf.style.opacity = "1";
-        if (facade) {
-          facade.style.transition = "none";
-          facade.style.left = `${liveRect.left.toFixed(1)}px`;
-          facade.style.top = `${liveRect.top.toFixed(1)}px`;
-          facade.style.width = `${liveRect.width.toFixed(1)}px`;
-          facade.style.height = `${liveRect.height.toFixed(1)}px`;
-          facade.style.opacity = "0";
-          facade.style.transform = "translate3d(0px, -14px, 0) scale(1.06)";
-        }
-      }
+      const zm = computeIosZoomMotion(liveRect, vw, vh);
 
       qv.classList.remove("ios-pulling");
-      qv.classList.add("is-morphing", "ios-morph-transparent");
+      qv.classList.add("is-morphing");
       qv.style.transition = "none";
-      qv.style.borderRadius = "";
-      qv.style.boxShadow = "";
+      qv.style.transformOrigin = "50% 50%";
+      qv.style.boxShadow = "0 24px 72px rgba(15, 23, 42, 0.24)";
       if (!fromPullState) {
-        qv.style.transformOrigin = "50% 45%";
+        qv.style.borderRadius = "0px";
         qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
       }
       qv.style.opacity = "1";
@@ -1236,53 +1122,28 @@
       backdrop.style.opacity = "";
       backdrop.classList.remove("open");
 
-      const qdx = Math.round((m.cx - vw / 2) * 0.14);
-      const qdy = Math.round((m.cy - vh / 2) * 0.16) + 14;
-
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          // Quiz content cleanly fades out BEFORE the surface narrows -> ZERO clipped buttons!
-          qv.style.transition = "transform 0.18s ease-in, opacity 0.13s ease-in";
-          qv.style.transform = `translate3d(${qdx}px, ${qdy}px, 0) scale(0.94)`;
+          qv.style.transition = [
+            "transform 0.30s cubic-bezier(0.32, 0.72, 0, 1)",
+            "border-radius 0.26s ease-out",
+            "opacity 0.14s ease-in 0.13s"
+          ].join(", ");
+          qv.style.transform = `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`;
+          qv.style.borderRadius = "38px";
           qv.style.opacity = "0";
-
-          if (surf) {
-            const rx = m.hasCard ? Math.min(96, Math.round(22 / Math.max(0.15, m.sx))) : 34;
-            const ry = m.hasCard ? Math.min(130, Math.round(22 / Math.max(0.15, m.sy))) : 34;
-            surf.style.transition = "transform 0.36s cubic-bezier(0.28, 0.84, 0.22, 1), border-radius 0.30s ease, opacity 0.10s ease-in 0.27s";
-            surf.style.transform = `translate3d(${m.tx.toFixed(1)}px, ${m.ty.toFixed(1)}px, 0) scale(${m.sx.toFixed(4)}, ${m.sy.toFixed(4)})`;
-            surf.style.borderRadius = `${rx}px / ${ry}px`;
-            surf.style.opacity = m.hasCard ? "0.98" : "0";
-          }
-          if (facade) {
-            facade.style.transition = "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.12s, opacity 0.18s ease-out 0.12s";
-            facade.style.transform = "translate3d(0px, 0px, 0) scale(1)";
-            facade.style.opacity = "1";
-          }
 
           setTimeout(() => {
             if (liveCard) {
-              liveCard.classList.remove("ios-card-flying");
               liveCard.classList.add("ios-card-landed");
               setTimeout(() => liveCard.classList.remove("ios-card-landed"), 260);
-            } else {
-              document.querySelectorAll(".ios-card-flying").forEach((el) => el.classList.remove("ios-card-flying"));
             }
-          }, 305);
+          }, 210);
 
           setTimeout(() => {
-            document.querySelectorAll(".ios-card-flying").forEach((el) => el.classList.remove("ios-card-flying"));
-            qv.classList.remove("open", "is-morphing", "morph-entering", "morph-entered", "ios-pulling", "ios-morph-transparent");
+            qv.classList.remove("open", "is-morphing", "morph-entering", "morph-entered", "ios-pulling");
             qv.setAttribute("aria-hidden", "true");
             qv.style.cssText = "";
-            if (layer) {
-              layer.classList.remove("active");
-              if (surf) surf.style.cssText = "";
-              if (facade) {
-                facade.style.cssText = "";
-                facade.innerHTML = "";
-              }
-            }
             isMorphing = false;
 
             if (!skipTabRefresh) {
@@ -1291,7 +1152,7 @@
               else if (currentMainTab === "search") renderSearchTab();
               else if (currentMainTab === "settings") renderSettingsPage();
             }
-          }, 385);
+          }, 315);
         });
       });
       return;
@@ -2526,7 +2387,7 @@
         <div class="preview-box md-content">${previewFormula}</div>
       </div>
 
-      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">${IS_IOS_UI ? "v4.2.2 · iOS Liquid Glass" : "v4.2.0"} · ${QUESTIONS.length} 题</span></div>
+      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">${IS_IOS_UI ? "v4.2.3 · iOS Liquid Glass" : "v4.2.0"} · ${QUESTIONS.length} 题</span></div>
       <div class="settings-group">
         <div class="num-tab" style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
           已刷 ${st.practiced} 题 · 收藏 ${st.favCount} 题 · 笔记 ${st.noteCount} 题 · ${imgStatsText}

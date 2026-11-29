@@ -2334,8 +2334,7 @@ input, textarea {
 
 /* Default hidden on Android/Web; activated exclusively on iPhone/iOS */
 .ios-top-vignette,
-.dock-liquid-lens,
-#ios-morph-layer {
+.dock-liquid-lens {
   display: none;
 }
 
@@ -2376,18 +2375,22 @@ html.ios-native[data-theme="dark"] {
 
 /* Hardware-Exact iPhone 17 Dynamic Island & Home Indicator Safe Areas */
 html.ios-native .screen {
-  padding: calc(10px + var(--safe-top)) 16px calc(106px + var(--safe-bottom));
+  padding: calc(14px + var(--safe-top)) 16px calc(106px + var(--safe-bottom));
 }
 
-/* Soft Dynamic Island / Status Bar Atmospheric Vignette */
+/* iOS 26 Progressive Top Blur behind Dynamic Island / Status Bar */
 html.ios-native .ios-top-vignette {
   display: block;
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: calc(14px + var(--safe-top));
-  background: linear-gradient(180deg, var(--lg-vignette-from) 0%, var(--lg-vignette-mid) 68%, transparent 100%);
+  height: calc(18px + var(--safe-top));
+  background: linear-gradient(180deg, var(--lg-vignette-from) 0%, var(--lg-vignette-mid) 65%, transparent 100%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 58%, transparent 100%);
   pointer-events: none;
   z-index: 35;
 }
@@ -2664,49 +2667,9 @@ html.ios-native .lb-btn {
 }
 
 /* =========================================================
-   iOS APP STORE SHARED-SURFACE + FACADE CROSSFADE MORPH
-   Pure GPU transform/opacity — zero clipped buttons, 120fps
+   iOS 26 NATIVE ZOOM-TRANSITION CARD MOTION
+   Direct real-content spring zoom (Zero blank white box, 120fps)
    ========================================================= */
-html.ios-native #ios-morph-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 49;
-  pointer-events: none;
-  display: none;
-}
-
-html.ios-native #ios-morph-layer.active {
-  display: block;
-}
-
-html.ios-native #ios-morph-surface {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  background: var(--surface);
-  transform-origin: 0 0;
-  box-shadow: 0 22px 58px rgba(15, 23, 42, 0.18);
-  will-change: transform, border-radius, opacity;
-}
-
-html.ios-native[data-theme="dark"] #ios-morph-surface {
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
-}
-
-html.ios-native #ios-morph-facade {
-  position: fixed;
-  transform-origin: center center;
-  pointer-events: none;
-  overflow: hidden;
-  border-radius: 22px;
-  will-change: transform, opacity;
-}
-
-html.ios-native #quiz-view.ios-morph-transparent {
-  background: transparent;
-}
-
 html.ios-native .syllabus-card,
 html.ios-native .quick-card,
 html.ios-native .hero-card {
@@ -2719,13 +2682,8 @@ html.ios-native .quick-card:active {
   transform: scale(0.962);
 }
 
-html.ios-native .ios-card-flying {
-  opacity: 0 !important;
-  transition: none !important;
-}
-
 @keyframes iosCardLandSpring {
-  0% { transform: scale(0.972); }
+  0% { transform: scale(0.974); }
   55% { transform: scale(1.012); }
   100% { transform: scale(1); }
 }
@@ -2734,31 +2692,31 @@ html.ios-native .ios-card-landed {
   animation: iosCardLandSpring 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Frosted Glass Backdrop Blur behind the flying card */
+/* Frosted Glass Backdrop Blur behind the zooming card */
 html.ios-native #quiz-backdrop {
-  background: rgba(15, 23, 42, 0.20);
+  background: rgba(15, 23, 42, 0.22);
   backdrop-filter: blur(18px) saturate(160%);
   -webkit-backdrop-filter: blur(18px) saturate(160%);
-  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html.ios-native[data-theme="dark"] #quiz-backdrop {
-  background: rgba(0, 0, 0, 0.46);
+  background: rgba(0, 0, 0, 0.48);
 }
 
-/* Underlying Home feed gently recedes in depth as the card lifts toward you */
+/* Underlying Home feed gently recedes in depth as the card rises toward you */
 html.ios-native .screen {
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.40s cubic-bezier(0.22, 1, 0.36, 1);
   transform-origin: center center;
 }
 
 html.ios-native #app.behind-quiz .screen.active {
-  transform: scale(0.962);
+  transform: scale(0.948);
 }
 
 /* Floating Liquid Glass Dock smoothly glides down on open & springs back up on close */
 html.ios-native .floating-dock {
-  transition: transform 0.42s cubic-bezier(0.22, 1.06, 0.36, 1), opacity 0.22s ease;
+  transition: transform 0.40s cubic-bezier(0.22, 1.06, 0.36, 1), opacity 0.22s ease;
 }
 
 html.ios-native #app.behind-quiz .floating-dock {
@@ -2768,9 +2726,8 @@ html.ios-native #app.behind-quiz .floating-dock {
 }
 
 html.ios-native #quiz-view.is-morphing {
-  border-radius: 0;
   border: none;
-  will-change: transform, opacity;
+  will-change: transform, border-radius, opacity;
 }
 
 html.ios-native #quiz-view.ios-pulling {
@@ -2781,35 +2738,17 @@ html.ios-native #quiz-view.ios-pulling .q-slide {
   overflow: hidden;
 }
 
-html.ios-native #quiz-view.morph-entering .quiz-hero-actions {
-  opacity: 0;
-  transform: translate3d(0, -6px, 0) scale(0.92);
-}
-
-html.ios-native #quiz-view.morph-entering .q-carousel {
-  opacity: 0.85;
-  transform: translate3d(0, 12px, 0);
-}
-
+html.ios-native #quiz-view.morph-entering .quiz-hero-actions,
+html.ios-native #quiz-view.morph-entering .q-carousel,
 html.ios-native #quiz-view.morph-entering .quiz-footer {
-  opacity: 0;
-  transform: translate3d(0, 22px, 0) scale(0.95);
-}
-
-html.ios-native #quiz-view.morph-entered .quiz-hero-actions {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-  transition: opacity 0.22s ease 0.12s, transform 0.34s cubic-bezier(0.22, 1.06, 0.36, 1) 0.12s;
+  transform: none;
 }
 
-html.ios-native #quiz-view.morph-entered .q-carousel {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  transition: opacity 0.24s ease 0.06s, transform 0.36s cubic-bezier(0.19, 1, 0.22, 1) 0.06s;
-}
-
+html.ios-native #quiz-view.morph-entered .quiz-hero-actions,
+html.ios-native #quiz-view.morph-entered .q-carousel,
 html.ios-native #quiz-view.morph-entered .quiz-footer {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-  transition: opacity 0.22s ease 0.14s, transform 0.38s cubic-bezier(0.22, 1.06, 0.36, 1) 0.14s;
+  transform: none;
+  transition: none;
 }
