@@ -1277,19 +1277,27 @@
     }
 
     if (qs.revealed) {
+      const collapseMiniBtn = `<button class="btn-collapse-mini" onclick="hideSolution('${qid}')">${ic("eye-off", "ic-xs")}<span>收起答案</span></button>`;
       html += `
         <div class="analysis-card">
           ${
             q.answer
               ? `<div class="ans-summary-box">
-                  <div class="ans-summary-title">${q.type === "choice" ? "正确答案" : "核心结论 / 参考答案"}</div>
+                  <div class="ans-summary-head">
+                    <div class="ans-summary-title">${q.type === "choice" ? "正确答案" : "核心结论 / 参考答案"}</div>
+                    ${collapseMiniBtn}
+                  </div>
                   <div class="ans-summary-val md-content">${renderRichText(q.answer)}</div>
                 </div>`
               : ""
           }
-          <div class="analysis-header">${ic("book-open", "ic-sm")}<span>详细解析与推导</span></div>
+          <div class="analysis-header">
+            <span class="analysis-header-left">${ic("book-open", "ic-sm")}<span>详细解析与推导</span></span>
+            ${q.answer ? "" : collapseMiniBtn}
+          </div>
           <div class="md-content">${renderRichText(q.analysis)}</div>
           ${renderFigsHtml(q.ans_figs, q.num + " 解析图")}
+          <button class="btn-ghost-full btn-collapse-bottom" onclick="hideSolution('${qid}')">${ic("eye-off", "ic-sm")}<span>收起答案与详细解析</span></button>
         </div>
 
         <div class="self-eval-box">
@@ -1531,6 +1539,22 @@
     haptic(10);
     const idx = session.queue.indexOf(qid);
     if (idx >= 0) renderSlideAt(idx, true);
+  };
+
+  window.hideSolution = function (qid) {
+    const qs = getQuestionState(qid);
+    qs.revealed = false;
+    qs.selectedChoice = null;
+    haptic(10);
+    const idx = session.queue.indexOf(qid);
+    if (idx >= 0) {
+      renderSlideAt(idx, true);
+      const carousel = document.getElementById("quiz-carousel");
+      const slide = carousel && carousel.children[idx];
+      if (slide && slide.scrollTop > 100) {
+        slide.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
   };
 
   window.markQuestionStatus = function (qid, status, autoNext) {
