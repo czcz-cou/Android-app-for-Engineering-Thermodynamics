@@ -973,16 +973,25 @@
     }
   }
 
+  let activeMorphAnim = null;
+
   function computeIosZoomMotion(rect, vw, vh) {
     if (!rect || rect.width < 24 || rect.height < 24 || rect.bottom < 0 || rect.top > vh) {
-      return { dx: 0, dy: 34, scale: 0.80 };
+      return { dx: 0, dy: 28, scale: 0.88 };
     }
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const dx = Math.round((cx - vw / 2) * 0.42);
-    const dy = Math.round((cy - vh / 2) * 0.48);
-    const scale = rect.width > vw * 0.7 ? 0.78 : 0.70;
+    const dx = Math.round((cx - vw / 2) * 0.28);
+    const dy = Math.round((cy - vh / 2) * 0.34);
+    const scale = rect.width > vw * 0.7 ? 0.88 : 0.82;
     return { dx, dy, scale };
+  }
+
+  function finishActiveMorphAnim() {
+    if (activeMorphAnim) {
+      try { activeMorphAnim.cancel(); } catch (_) {}
+      activeMorphAnim = null;
+    }
   }
 
   function openQuizWithMorph(sourceEl) {
@@ -1007,56 +1016,60 @@
     session.sourceRect = rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height } : null;
 
     isMorphing = true;
+    finishActiveMorphAnim();
     qv.setAttribute("aria-hidden", "false");
-    qv.style.transition = "none";
+    qv.style.cssText = "";
     qv.classList.remove("morph-entered", "ios-pulling");
-    qv.classList.add("open", "is-morphing", "morph-entering");
+    qv.classList.add("open", "is-morphing");
 
     // Align active slide once at full viewport width
     scrollCarouselToIndex(session.index, false);
 
-    if (IS_IOS_UI) {
-      // iOS 26 Native ZoomNavigationTransition: direct real-content spring zoom from card quadrant
-      // Zero blank white box, zero sliced buttons, zero missing-card hole, locked 120fps GPU
+    if (IS_IOS_UI && typeof qv.animate === "function") {
+      // Locked-120fps CoreAnimation Compositor Web Animation (zero backdrop-filter thrash, zero setTimeout chop)
       const zm = computeIosZoomMotion(rect, vw, vh);
-      qv.style.transformOrigin = "50% 50%";
-      qv.style.borderRadius = "38px";
-      qv.style.boxShadow = "0 24px 72px rgba(15, 23, 42, 0.24)";
-      qv.style.opacity = "0.28";
-      qv.style.transform = `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`;
       haptic(10, "light");
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          backdrop.classList.add("open");
-          appEl.classList.add("behind-quiz");
+      // Force layout commit BEFORE starting WAAPI so Frame 0 never drops
+      void qv.offsetWidth;
+      backdrop.classList.add("open");
+      appEl.classList.add("behind-quiz");
 
-          qv.style.transition = [
-            "transform 0.40s cubic-bezier(0.22, 1.035, 0.36, 1)",
-            "border-radius 0.34s cubic-bezier(0.22, 1, 0.36, 1)",
-            "opacity 0.09s ease-out"
-          ].join(", ");
-          qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
-          qv.style.borderRadius = "0px";
-          qv.style.opacity = "1";
+      const anim = qv.animate(
+        [
+          { transform: `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`, opacity: 0.72, offset: 0 },
+          { transform: `translate3d(${Math.round(zm.dx * 0.25)}px, ${Math.round(zm.dy * 0.25)}px, 0) scale(${(zm.scale + (1 - zm.scale) * 0.72).toFixed(3)})`, opacity: 1, offset: 0.24 },
+          { transform: "translate3d(0px, 0px, 0) scale(1)", opacity: 1, offset: 1 }
+        ],
+        {
+          duration: 360,
+          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+          fill: "forwards"
+        }
+      );
+      activeMorphAnim = anim;
 
-          qv.classList.remove("morph-entering");
-          qv.classList.add("morph-entered");
-
-          setTimeout(() => {
-            if (!session.open) return;
-            qv.classList.remove("is-morphing");
-            qv.style.cssText = "";
-            isMorphing = false;
-            hydrateWindowAround(session.index);
-          }, 420);
-        });
-      });
+      anim.finished.then(() => {
+        if (activeMorphAnim !== anim) return;
+        activeMorphAnim = null;
+        if (!session.open) return;
+        try { anim.cancel(); } catch (_) {}
+        qv.classList.remove("is-morphing");
+        qv.classList.add("morph-entered");
+        qv.style.cssText = "";
+        isMorphing = false;
+        // Hydrate neighbor slides on the next idle frame after glass restores
+        setTimeout(() => {
+          if (session.open) hydrateWindowAround(session.index);
+        }, 40);
+      }).catch(() => {});
       return;
     }
 
     // Android fast path: Pure GPU Compositor-Thread ONLY (transform + opacity)
     const motion = computeOriginMotion(rect, vw, vh);
+    qv.classList.add("morph-entering");
+    qv.style.transition = "none";
     qv.style.opacity = "0";
     qv.style.transform = `translate3d(${motion.dx}px, ${motion.dy}px, 0) scale(${motion.scale})`;
 
@@ -1095,7 +1108,8 @@
     const vw = Math.max(window.innerWidth || 360, 1);
     const vh = Math.max(window.innerHeight || 640, 1);
 
-    if (IS_IOS_UI) {
+    if (IS_IOS_UI && typeof qv.animate === "function") {
+      finishActiveMorphAnim();
       const liveCard = findLiveSourceCard();
       let liveRect = session.sourceRect;
       if (liveCard && typeof liveCard.getBoundingClientRect === "function") {
@@ -1106,55 +1120,52 @@
       }
       const zm = computeIosZoomMotion(liveRect, vw, vh);
 
+      const startTransform = fromPullState
+        ? `translate3d(0px, ${Math.round((fromPullState.dy || 96) * 0.34)}px, 0) scale(${(fromPullState.scale || 0.88).toFixed(4)})`
+        : "translate3d(0px, 0px, 0) scale(1)";
+
       qv.classList.remove("ios-pulling");
       qv.classList.add("is-morphing");
-      qv.style.transition = "none";
-      qv.style.transformOrigin = "50% 50%";
-      qv.style.boxShadow = "0 24px 72px rgba(15, 23, 42, 0.24)";
-      if (!fromPullState) {
-        qv.style.borderRadius = "0px";
-        qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
-      }
-      qv.style.opacity = "1";
+      qv.style.cssText = "";
 
       appEl.classList.remove("behind-quiz");
       backdrop.style.transition = "";
       backdrop.style.opacity = "";
       backdrop.classList.remove("open");
 
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          qv.style.transition = [
-            "transform 0.30s cubic-bezier(0.32, 0.72, 0, 1)",
-            "border-radius 0.26s ease-out",
-            "opacity 0.14s ease-in 0.13s"
-          ].join(", ");
-          qv.style.transform = `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`;
-          qv.style.borderRadius = "38px";
-          qv.style.opacity = "0";
+      // Stay 100% solid through most of the glide, fade crisply only in final 35% -> zero double-exposed ghosting!
+      const anim = qv.animate(
+        [
+          { transform: startTransform, opacity: 1, offset: 0 },
+          { transform: `translate3d(${Math.round(zm.dx * 0.72)}px, ${Math.round(zm.dy * 0.72)}px, 0) scale(${(1 - (1 - zm.scale) * 0.72).toFixed(3)})`, opacity: 0.92, offset: 0.65 },
+          { transform: `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`, opacity: 0, offset: 1 }
+        ],
+        {
+          duration: 260,
+          easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+          fill: "forwards"
+        }
+      );
+      activeMorphAnim = anim;
 
-          setTimeout(() => {
-            if (liveCard) {
-              liveCard.classList.add("ios-card-landed");
-              setTimeout(() => liveCard.classList.remove("ios-card-landed"), 260);
-            }
-          }, 210);
+      anim.finished.then(() => {
+        if (activeMorphAnim !== anim) return;
+        activeMorphAnim = null;
+        try { anim.cancel(); } catch (_) {}
+        qv.classList.remove("open", "is-morphing", "morph-entering", "morph-entered", "ios-pulling");
+        qv.setAttribute("aria-hidden", "true");
+        qv.style.cssText = "";
+        isMorphing = false;
 
-          setTimeout(() => {
-            qv.classList.remove("open", "is-morphing", "morph-entering", "morph-entered", "ios-pulling");
-            qv.setAttribute("aria-hidden", "true");
-            qv.style.cssText = "";
-            isMorphing = false;
-
-            if (!skipTabRefresh) {
-              if (currentMainTab === "home") renderHome();
-              else if (currentMainTab === "notebook") renderNotebook();
-              else if (currentMainTab === "search") renderSearchTab();
-              else if (currentMainTab === "settings") renderSettingsPage();
-            }
-          }, 315);
-        });
-      });
+        if (!skipTabRefresh) {
+          requestAnimationFrame(() => {
+            if (currentMainTab === "home") renderHome();
+            else if (currentMainTab === "notebook") renderNotebook();
+            else if (currentMainTab === "search") renderSearchTab();
+            else if (currentMainTab === "settings") renderSettingsPage();
+          });
+        }
+      }).catch(() => {});
       return;
     }
 
@@ -2387,7 +2398,7 @@
         <div class="preview-box md-content">${previewFormula}</div>
       </div>
 
-      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">${IS_IOS_UI ? "v4.2.3 · iOS Liquid Glass" : "v4.2.0"} · ${QUESTIONS.length} 题</span></div>
+      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">${IS_IOS_UI ? "v4.2.4 · iOS Liquid Glass" : "v4.2.0"} · ${QUESTIONS.length} 题</span></div>
       <div class="settings-group">
         <div class="num-tab" style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
           已刷 ${st.practiced} 题 · 收藏 ${st.favCount} 题 · 笔记 ${st.noteCount} 题 · ${imgStatsText}

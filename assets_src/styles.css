@@ -2667,14 +2667,13 @@ html.ios-native .lb-btn {
 }
 
 /* =========================================================
-   iOS 26 NATIVE ZOOM-TRANSITION CARD MOTION
-   Direct real-content spring zoom (Zero blank white box, 120fps)
+   iOS 26 LOCKED-120FPS COREANIMATION CARD TRANSITION
+   Zero blur re-rasterization during flight, zero setTimeout chop
    ========================================================= */
 html.ios-native .syllabus-card,
 html.ios-native .quick-card,
 html.ios-native .hero-card {
-  transition: transform 0.28s cubic-bezier(0.22, 1.08, 0.36, 1), opacity 0.12s ease;
-  will-change: transform;
+  transition: transform 0.24s cubic-bezier(0.22, 1.06, 0.36, 1);
 }
 
 html.ios-native .syllabus-card:active,
@@ -2682,52 +2681,60 @@ html.ios-native .quick-card:active {
   transform: scale(0.962);
 }
 
-@keyframes iosCardLandSpring {
-  0% { transform: scale(0.974); }
-  55% { transform: scale(1.012); }
-  100% { transform: scale(1); }
-}
-
-html.ios-native .ios-card-landed {
-  animation: iosCardLandSpring 0.26s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* Frosted Glass Backdrop Blur behind the zooming card */
+/* Lightweight GPU-only dim scrim (ZERO backdrop-filter during flight -> locked 120fps!) */
 html.ios-native #quiz-backdrop {
-  background: rgba(15, 23, 42, 0.22);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  background: rgba(15, 23, 42, 0.24);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition: opacity 0.26s ease;
 }
 
 html.ios-native[data-theme="dark"] #quiz-backdrop {
-  background: rgba(0, 0, 0, 0.48);
+  background: rgba(0, 0, 0, 0.50);
 }
 
-/* Underlying Home feed gently recedes in depth as the card rises toward you */
+/* Keep underlying Home DOM 100% STATIC during flight -> zero full-tree repaint */
 html.ios-native .screen {
-  transition: transform 0.40s cubic-bezier(0.22, 1, 0.36, 1);
-  transform-origin: center center;
+  transition: none;
 }
 
 html.ios-native #app.behind-quiz .screen.active {
-  transform: scale(0.948);
+  transform: none;
 }
 
 /* Floating Liquid Glass Dock smoothly glides down on open & springs back up on close */
 html.ios-native .floating-dock {
-  transition: transform 0.40s cubic-bezier(0.22, 1.06, 0.36, 1), opacity 0.22s ease;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease;
 }
 
 html.ios-native #app.behind-quiz .floating-dock {
-  transform: translateX(-50%) translate3d(0, 92px, 0) scale(0.92);
+  transform: translateX(-50%) translate3d(0, 86px, 0) scale(0.94);
   opacity: 0;
   pointer-events: none;
 }
 
+/* Static rounded card look during WAAPI flight; pause inner backdrop-filter ONLY during the 300ms flight */
+html.ios-native #quiz-view {
+  contain: layout style paint;
+}
+
 html.ios-native #quiz-view.is-morphing {
+  border-radius: 32px;
   border: none;
-  will-change: transform, border-radius, opacity;
+  box-shadow: 0 20px 56px rgba(15, 23, 42, 0.22);
+  will-change: transform, opacity;
+}
+
+html.ios-native[data-theme="dark"] #quiz-view.is-morphing {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+}
+
+html.ios-native #quiz-view.is-morphing .quiz-hero-bar,
+html.ios-native #quiz-view.is-morphing .quiz-footer,
+html.ios-native #quiz-view.is-morphing .quiz-hero-actions {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: var(--surface);
 }
 
 html.ios-native #quiz-view.ios-pulling {
@@ -2740,11 +2747,7 @@ html.ios-native #quiz-view.ios-pulling .q-slide {
 
 html.ios-native #quiz-view.morph-entering .quiz-hero-actions,
 html.ios-native #quiz-view.morph-entering .q-carousel,
-html.ios-native #quiz-view.morph-entering .quiz-footer {
-  opacity: 1;
-  transform: none;
-}
-
+html.ios-native #quiz-view.morph-entering .quiz-footer,
 html.ios-native #quiz-view.morph-entered .quiz-hero-actions,
 html.ios-native #quiz-view.morph-entered .q-carousel,
 html.ios-native #quiz-view.morph-entered .quiz-footer {

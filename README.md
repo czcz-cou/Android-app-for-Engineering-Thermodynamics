@@ -1,6 +1,6 @@
 # 工热刷题宝 · Engineering Thermodynamics App (Android & iOS)
 
-一款面向《工程热力学》考研与课程复习的**全离线跨平台刷题应用（Android + iOS）**（包名：`com.thermo.quizapp`，Android `v4.2.0` / iOS `v4.2.3`）。
+一款面向《工程热力学》考研与课程复习的**全离线跨平台刷题应用（Android + iOS）**（包名：`com.thermo.quizapp`，Android `v4.2.0` / iOS `v4.2.4`）。
 
 ## 核心特性
 
@@ -59,8 +59,8 @@ python build_apk.py
 
 ## 构建与安装 iOS IPA（iPhone 侧载）
 
-仓库已配置 GitHub Actions 工作流（`.github/workflows/build-ios-ipa.yml`），在 `macos-latest` 上自动生成无签名 `ThermoQuiz_v4.2.3_iOS_unsigned.ipa` 并上传到 Actions 产物及对应的 GitHub Release。
+仓库已配置 GitHub Actions 工作流（`.github/workflows/build-ios-ipa.yml`），在 `macos-latest` 上自动生成无签名 `ThermoQuiz_v4.2.4_iOS_unsigned.ipa` 并上传到 Actions 产物及对应的 GitHub Release。
 
-1. 在 GitHub Releases 或 Actions 下载 `ThermoQuiz_v4.2.3_iOS_unsigned.ipa`。
+1. 在 GitHub Releases 或 Actions 下载 `ThermoQuiz_v4.2.4_iOS_unsigned.ipa`。
 2. 在 Windows/Mac 上使用 **Sideloadly** 或 **SideStore**（使用个人 Apple ID）将该 `.ipa` 签名安装到 iPhone（如 iPhone 17）。
 3. 首次打开前在 iPhone「设置 → 通用 → VPN 与设备管理」中信任你的 Apple ID 开发者证书即可。
