@@ -1,15 +1,6 @@
-/* 工热刷题宝 v4.2 — 547 题全解析（第 3–12 章 + 考题池 + 模拟卷 + iOS Liquid Glass） */
+/* 工热刷题宝 v4.2 — 547 题全解析（第 3–12 章 + 考题池 + 模拟卷） */
 (function () {
   "use strict";
-
-  const IS_IOS_UI = !!(window.__IOS_NATIVE__ || /[?&]ios=1\b/.test(window.location.search || ""));
-  if (IS_IOS_UI && document.documentElement) {
-    document.documentElement.classList.add("ios-native");
-    const mTop = /[?&]safeTop=(\d+)/.exec(window.location.search || "");
-    const mBot = /[?&]safeBottom=(\d+)/.exec(window.location.search || "");
-    if (mTop) document.documentElement.style.setProperty("--ios-safe-top", `${mTop[1]}px`);
-    if (mBot) document.documentElement.style.setProperty("--ios-safe-bottom", `${mBot[1]}px`);
-  }
 
   const QUESTIONS = window.THERMO_QUESTIONS || [];
   const FORMULAS = window.THERMO_FORMULAS || [];
@@ -371,29 +362,16 @@
     }
   }
 
-  function haptic(ms, kind) {
+  function haptic(ms) {
     if (!state.hapticEnabled) return;
     try {
-      if (window.AppBridge && typeof window.AppBridge.haptic === "function") {
-        window.AppBridge.haptic(kind || (ms <= 10 ? "selection" : ms >= 22 ? "medium" : "light"));
-      } else if (window.AppBridge && typeof window.AppBridge.vibrate === "function") {
+      if (window.AppBridge && typeof window.AppBridge.vibrate === "function") {
         window.AppBridge.vibrate(ms || 15);
       } else if (navigator.vibrate) {
         navigator.vibrate(ms || 15);
       }
     } catch (_) {}
   }
-
-  window.scrollActiveViewToTop = function () {
-    if (session.open) {
-      const carousel = document.getElementById("quiz-carousel");
-      const slide = carousel && carousel.children[session.index];
-      if (slide) slide.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-    const activeScreen = document.querySelector(".screen.active");
-    if (activeScreen) activeScreen.scrollTo({ top: 0, behavior: "smooth" });
-  };
 
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -615,7 +593,7 @@
       }
     });
     saveState();
-    haptic(15, "success");
+    haptic(15);
     showToast(`已添加 ${filenames.length} 张笔记图片`);
     if (session.open) {
       const idx = session.queue.indexOf(qid);
@@ -881,29 +859,15 @@
   }
 
   /* ---------- Main Bottom Floating Dock Navigation ---------- */
-  const DOCK_TABS = ["home", "notebook", "formulas", "search", "settings"];
   window.switchMainTab = function (tab) {
-    const prevTab = currentMainTab;
     currentMainTab = tab;
     document.querySelectorAll(".screen").forEach((el) => el.classList.remove("active"));
     const target = document.getElementById("tab-" + tab);
     if (target) target.classList.add("active");
 
-    const dock = document.getElementById("floating-dock");
-    if (dock) {
-      const idx = Math.max(0, DOCK_TABS.indexOf(tab));
-      dock.style.setProperty("--dock-idx", String(idx));
-      if (prevTab !== tab && IS_IOS_UI) {
-        dock.classList.add("is-gliding");
-        clearTimeout(dock._glideTimer);
-        dock._glideTimer = setTimeout(() => dock.classList.remove("is-gliding"), 260);
-      }
-    }
-
     document.querySelectorAll("#floating-dock .nav-item").forEach((el) => {
       el.classList.toggle("active", el.getAttribute("data-tab") === tab);
     });
-    if (prevTab !== tab) haptic(8, "selection");
 
     if (tab === "home") renderHome();
     else if (tab === "notebook") renderNotebook();
@@ -964,36 +928,6 @@
     return { dx, dy, scale };
   }
 
-  function findLiveSourceCard() {
-    if (!session.sourceCardId) return null;
-    try {
-      return document.querySelector(`[data-card-id="${CSS.escape(session.sourceCardId)}"]`);
-    } catch (_) {
-      return document.querySelector(`[data-card-id="${session.sourceCardId}"]`);
-    }
-  }
-
-  let activeMorphAnim = null;
-
-  function computeIosZoomMotion(rect, vw, vh) {
-    if (!rect || rect.width < 24 || rect.height < 24 || rect.bottom < 0 || rect.top > vh) {
-      return { dx: 0, dy: 28, scale: 0.88 };
-    }
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const dx = Math.round((cx - vw / 2) * 0.28);
-    const dy = Math.round((cy - vh / 2) * 0.34);
-    const scale = rect.width > vw * 0.7 ? 0.88 : 0.82;
-    return { dx, dy, scale };
-  }
-
-  function finishActiveMorphAnim() {
-    if (activeMorphAnim) {
-      try { activeMorphAnim.cancel(); } catch (_) {}
-      activeMorphAnim = null;
-    }
-  }
-
   function openQuizWithMorph(sourceEl) {
     const appEl = document.getElementById("app");
     const backdrop = document.getElementById("quiz-backdrop");
@@ -1013,71 +947,28 @@
 
     const vw = Math.max(window.innerWidth || 360, 1);
     const vh = Math.max(window.innerHeight || 640, 1);
+    const motion = computeOriginMotion(rect, vw, vh);
     session.sourceRect = rect ? { top: rect.top, left: rect.left, width: rect.width, height: rect.height } : null;
 
     isMorphing = true;
-    finishActiveMorphAnim();
     qv.setAttribute("aria-hidden", "false");
-    qv.style.cssText = "";
-    qv.classList.remove("morph-entered", "ios-pulling");
-    qv.classList.add("open", "is-morphing");
+    qv.style.transition = "none";
+    qv.classList.remove("morph-entered");
+    qv.classList.add("open", "is-morphing", "morph-entering");
+
+    // Start at balanced origin-aware uniform scale (0.86~0.92) -> ZERO 0.42x crunch, ZERO clip-path CPU repaint, ZERO white hole!
+    qv.style.opacity = "0";
+    qv.style.transform = `translate3d(${motion.dx}px, ${motion.dy}px, 0) scale(${motion.scale})`;
 
     // Align active slide once at full viewport width
     scrollCarouselToIndex(session.index, false);
-
-    if (IS_IOS_UI && typeof qv.animate === "function") {
-      // Locked-120fps CoreAnimation Compositor Web Animation (zero backdrop-filter thrash, zero setTimeout chop)
-      const zm = computeIosZoomMotion(rect, vw, vh);
-      haptic(10, "light");
-
-      // Force layout commit BEFORE starting WAAPI so Frame 0 never drops
-      void qv.offsetWidth;
-      backdrop.classList.add("open");
-      appEl.classList.add("behind-quiz");
-
-      const anim = qv.animate(
-        [
-          { transform: `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`, opacity: 0.72, offset: 0 },
-          { transform: `translate3d(${Math.round(zm.dx * 0.25)}px, ${Math.round(zm.dy * 0.25)}px, 0) scale(${(zm.scale + (1 - zm.scale) * 0.72).toFixed(3)})`, opacity: 1, offset: 0.24 },
-          { transform: "translate3d(0px, 0px, 0) scale(1)", opacity: 1, offset: 1 }
-        ],
-        {
-          duration: 360,
-          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-          fill: "forwards"
-        }
-      );
-      activeMorphAnim = anim;
-
-      anim.finished.then(() => {
-        if (activeMorphAnim !== anim) return;
-        activeMorphAnim = null;
-        if (!session.open) return;
-        try { anim.cancel(); } catch (_) {}
-        qv.classList.remove("is-morphing");
-        qv.classList.add("morph-entered");
-        qv.style.cssText = "";
-        isMorphing = false;
-        // Hydrate neighbor slides on the next idle frame after glass restores
-        setTimeout(() => {
-          if (session.open) hydrateWindowAround(session.index);
-        }, 40);
-      }).catch(() => {});
-      return;
-    }
-
-    // Android fast path: Pure GPU Compositor-Thread ONLY (transform + opacity)
-    const motion = computeOriginMotion(rect, vw, vh);
-    qv.classList.add("morph-entering");
-    qv.style.transition = "none";
-    qv.style.opacity = "0";
-    qv.style.transform = `translate3d(${motion.dx}px, ${motion.dy}px, 0) scale(${motion.scale})`;
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         backdrop.classList.add("open");
         appEl.classList.add("behind-quiz");
 
+        // Pure GPU Compositor-Thread ONLY (transform + fast opacity ramp so card turns solid immediately)
         qv.style.transition = "transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease-out";
         qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
         qv.style.opacity = "1";
@@ -1090,13 +981,14 @@
           qv.classList.remove("is-morphing");
           qv.style.cssText = "";
           isMorphing = false;
+          // Hydrate neighbor slides AFTER 120fps GPU transition settles
           hydrateWindowAround(session.index);
         }, 340);
       });
     });
   }
 
-  window.closeQuizView = function (skipTabRefresh, fromPullState) {
+  window.closeQuizView = function (skipTabRefresh) {
     if (!session.open || isMorphing) return;
     isMorphing = true;
     session.open = false;
@@ -1107,70 +999,9 @@
 
     const vw = Math.max(window.innerWidth || 360, 1);
     const vh = Math.max(window.innerHeight || 640, 1);
-
-    if (IS_IOS_UI && typeof qv.animate === "function") {
-      finishActiveMorphAnim();
-      const liveCard = findLiveSourceCard();
-      let liveRect = session.sourceRect;
-      if (liveCard && typeof liveCard.getBoundingClientRect === "function") {
-        const r = liveCard.getBoundingClientRect();
-        if (r.width >= 20 && r.height >= 20) {
-          liveRect = { top: r.top, left: r.left, width: r.width, height: r.height };
-        }
-      }
-      const zm = computeIosZoomMotion(liveRect, vw, vh);
-
-      const startTransform = fromPullState
-        ? `translate3d(0px, ${Math.round((fromPullState.dy || 96) * 0.34)}px, 0) scale(${(fromPullState.scale || 0.88).toFixed(4)})`
-        : "translate3d(0px, 0px, 0) scale(1)";
-
-      qv.classList.remove("ios-pulling");
-      qv.classList.add("is-morphing");
-      qv.style.cssText = "";
-
-      appEl.classList.remove("behind-quiz");
-      backdrop.style.transition = "";
-      backdrop.style.opacity = "";
-      backdrop.classList.remove("open");
-
-      // Stay 100% solid through most of the glide, fade crisply only in final 35% -> zero double-exposed ghosting!
-      const anim = qv.animate(
-        [
-          { transform: startTransform, opacity: 1, offset: 0 },
-          { transform: `translate3d(${Math.round(zm.dx * 0.72)}px, ${Math.round(zm.dy * 0.72)}px, 0) scale(${(1 - (1 - zm.scale) * 0.72).toFixed(3)})`, opacity: 0.92, offset: 0.65 },
-          { transform: `translate3d(${zm.dx}px, ${zm.dy}px, 0) scale(${zm.scale})`, opacity: 0, offset: 1 }
-        ],
-        {
-          duration: 260,
-          easing: "cubic-bezier(0.32, 0.72, 0, 1)",
-          fill: "forwards"
-        }
-      );
-      activeMorphAnim = anim;
-
-      anim.finished.then(() => {
-        if (activeMorphAnim !== anim) return;
-        activeMorphAnim = null;
-        try { anim.cancel(); } catch (_) {}
-        qv.classList.remove("open", "is-morphing", "morph-entering", "morph-entered", "ios-pulling");
-        qv.setAttribute("aria-hidden", "true");
-        qv.style.cssText = "";
-        isMorphing = false;
-
-        if (!skipTabRefresh) {
-          requestAnimationFrame(() => {
-            if (currentMainTab === "home") renderHome();
-            else if (currentMainTab === "notebook") renderNotebook();
-            else if (currentMainTab === "search") renderSearchTab();
-            else if (currentMainTab === "settings") renderSettingsPage();
-          });
-        }
-      }).catch(() => {});
-      return;
-    }
-
-    // Android fast close path
     const motion = computeOriginMotion(session.sourceRect, vw, vh);
+
+    // Zero Home DOM rebuild before close! Pure GPU transform + opacity back toward tapped card origin!
     qv.style.transition = "none";
     qv.style.opacity = "1";
     qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
@@ -1191,6 +1022,7 @@
           qv.style.cssText = "";
           isMorphing = false;
 
+          // Refresh underlying tab quietly AFTER close finishes -> zero close-frame jank!
           if (!skipTabRefresh) {
             if (currentMainTab === "home") renderHome();
             else if (currentMainTab === "notebook") renderNotebook();
@@ -1201,124 +1033,6 @@
       });
     });
   };
-
-  /* ---------- iOS App Store Interactive Pull-Down-to-Dismiss Gesture ---------- */
-  function initIosPullToDismiss() {
-    if (!IS_IOS_UI) return;
-    const qv = document.getElementById("quiz-view");
-    const backdrop = document.getElementById("quiz-backdrop");
-    if (!qv || qv._iosPullBound) return;
-    qv._iosPullBound = true;
-
-    let tracking = false;
-    let pulling = false;
-    let startX = 0;
-    let startY = 0;
-    let startTime = 0;
-    let lastDy = 0;
-    let lastScale = 1;
-    let lastRadius = 0;
-    let passedThreshold = false;
-
-    qv.addEventListener("touchstart", (e) => {
-      if (!session.open || isMorphing || e.touches.length !== 1) return;
-      const sheetOpen = document.getElementById("sheet-modal")?.classList.contains("open");
-      const lbOpen = document.getElementById("lightbox")?.classList.contains("open");
-      if (sheetOpen || lbOpen) return;
-      const tag = (e.target && e.target.tagName || "").toUpperCase();
-      if (tag === "TEXTAREA" || tag === "INPUT") return;
-
-      const carousel = document.getElementById("quiz-carousel");
-      const activeSlide = carousel && carousel.children[session.index];
-      const inHero = !!(e.target && e.target.closest && e.target.closest(".quiz-hero-bar"));
-      if (!inHero && activeSlide && activeSlide.scrollTop > 2) return;
-
-      tracking = true;
-      pulling = false;
-      passedThreshold = false;
-      lastDy = 0;
-      startX = e.touches[0].clientX;
-      startY = e.touches[0].clientY;
-      startTime = Date.now();
-    }, { passive: true });
-
-    qv.addEventListener("touchmove", (e) => {
-      if (!tracking || !session.open || isMorphing || e.touches.length !== 1) return;
-      const dx = e.touches[0].clientX - startX;
-      const dy = e.touches[0].clientY - startY;
-
-      if (!pulling) {
-        if (dy < 8 && Math.abs(dx) < 8) return;
-        if (dy > 10 && dy > Math.abs(dx) * 1.35) {
-          pulling = true;
-          qv.classList.add("ios-pulling");
-          qv.style.transition = "none";
-          qv.style.transformOrigin = "50% 42%";
-          if (backdrop) backdrop.style.transition = "none";
-        } else {
-          tracking = false;
-          return;
-        }
-      }
-
-      if (pulling) {
-        if (e.cancelable) e.preventDefault();
-        const clampedDy = Math.max(0, dy);
-        lastDy = clampedDy;
-        const p = Math.min(1, clampedDy / 220);
-        lastScale = 1 - p * 0.14;
-        lastRadius = Math.round(p * 38);
-        const ty = Math.round(clampedDy * 0.34);
-
-        qv.style.transform = `translate3d(0px, ${ty}px, 0) scale(${lastScale.toFixed(4)})`;
-        qv.style.borderRadius = `${lastRadius}px`;
-        qv.style.boxShadow = "0 24px 64px rgba(0, 0, 0, 0.26)";
-        if (backdrop) backdrop.style.opacity = String(Math.max(0.25, 1 - p * 0.65));
-
-        if (clampedDy >= 96 && !passedThreshold) {
-          passedThreshold = true;
-          haptic(22, "medium");
-        } else if (clampedDy < 82 && passedThreshold) {
-          passedThreshold = false;
-        }
-      }
-    }, { passive: false });
-
-    function finishPull() {
-      if (!tracking) return;
-      tracking = false;
-      if (!pulling) return;
-      pulling = false;
-
-      const elapsed = Math.max(16, Date.now() - startTime);
-      const velocity = lastDy / elapsed;
-      if (lastDy >= 96 || (lastDy >= 48 && velocity > 0.65)) {
-        window.closeQuizView(false, { dy: lastDy, scale: lastScale, radius: lastRadius });
-      } else {
-        qv.style.transition = "transform 0.36s cubic-bezier(0.22, 1.08, 0.36, 1), border-radius 0.32s ease, box-shadow 0.32s ease";
-        qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
-        qv.style.borderRadius = "0px";
-        qv.style.boxShadow = "none";
-        if (backdrop) {
-          backdrop.style.transition = "opacity 0.24s ease";
-          backdrop.style.opacity = "1";
-        }
-        setTimeout(() => {
-          qv.classList.remove("ios-pulling");
-          if (session.open && !isMorphing) {
-            qv.style.cssText = "";
-            if (backdrop) {
-              backdrop.style.transition = "";
-              backdrop.style.opacity = "";
-            }
-          }
-        }, 370);
-      }
-    }
-
-    qv.addEventListener("touchend", finishPull, { passive: true });
-    qv.addEventListener("touchcancel", finishPull, { passive: true });
-  }
 
   function persistSessionPointer() {
     state.lastSession = {
@@ -1778,7 +1492,7 @@
     qs.selectedChoice = key;
     qs.revealed = true;
     const isRight = key === q.answer;
-    haptic(isRight ? 12 : 30, isRight ? "success" : "error");
+    haptic(isRight ? 12 : 30);
 
     const prev = state.records[qid];
     if (!prev) state.todayCount++;
@@ -1856,7 +1570,7 @@
     };
     saveState();
     updateBadges();
-    haptic(15, status === "mastered" ? "success" : status === "wrong" ? "error" : "warning");
+    haptic(15);
 
     const idx = session.queue.indexOf(qid);
     if (idx >= 0) renderSlideAt(idx, true);
@@ -1901,7 +1615,7 @@
       state.favorites[qid] = true;
       showToast("已加入收藏夹");
     }
-    haptic(12, "light");
+    haptic(15);
     saveState();
     updateQuizChrome();
   };
@@ -2398,7 +2112,7 @@
         <div class="preview-box md-content">${previewFormula}</div>
       </div>
 
-      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">${IS_IOS_UI ? "v4.2.4 · iOS Liquid Glass" : "v4.2.0"} · ${QUESTIONS.length} 题</span></div>
+      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">v4.2.0 · ${QUESTIONS.length} 题</span></div>
       <div class="settings-group">
         <div class="num-tab" style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
           已刷 ${st.practiced} 题 · 收藏 ${st.favCount} 题 · 笔记 ${st.noteCount} 题 · ${imgStatsText}
@@ -2597,6 +2311,5 @@
   hydrateStaticIcons();
   loadState();
   initCarouselScrollSync();
-  initIosPullToDismiss();
   renderHome();
 })();
