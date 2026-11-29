@@ -109,6 +109,31 @@ final class WebViewController: UIViewController, UIScrollViewDelegate {
         loadBundledApp()
     }
 
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        syncSafeAreaInsetsToWeb()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        syncSafeAreaInsetsToWeb()
+    }
+
+    private func syncSafeAreaInsetsToWeb() {
+        guard webView != nil else { return }
+        let top = max(view.safeAreaInsets.top, view.window?.safeAreaInsets.top ?? 0)
+        let bottom = max(view.safeAreaInsets.bottom, view.window?.safeAreaInsets.bottom ?? 0)
+        let js = """
+        (function(){
+          var r = document.documentElement;
+          if (!r) return;
+          r.style.setProperty('--ios-safe-top', '\(Int(ceil(top)))px');
+          r.style.setProperty('--ios-safe-bottom', '\(Int(ceil(bottom)))px');
+        })();
+        """
+        webView.evaluateJavaScript(js, completionHandler: nil)
+    }
+
     private func prepareHaptics() {
         selectionHaptic.prepare()
         lightImpact.prepare()
@@ -553,8 +578,12 @@ extension WebViewController: WKUIDelegate {
     }
 }
 
-// MARK: - WKNavigationDelegate (Crash Recovery)
+// MARK: - WKNavigationDelegate (Safe-Area Sync & Crash Recovery)
 extension WebViewController: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        syncSafeAreaInsetsToWeb()
+    }
+
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         loadBundledApp()
     }

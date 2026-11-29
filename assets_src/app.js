@@ -5,6 +5,10 @@
   const IS_IOS_UI = !!(window.__IOS_NATIVE__ || /[?&]ios=1\b/.test(window.location.search || ""));
   if (IS_IOS_UI && document.documentElement) {
     document.documentElement.classList.add("ios-native");
+    const mTop = /[?&]safeTop=(\d+)/.exec(window.location.search || "");
+    const mBot = /[?&]safeBottom=(\d+)/.exec(window.location.search || "");
+    if (mTop) document.documentElement.style.setProperty("--ios-safe-top", `${mTop[1]}px`);
+    if (mBot) document.documentElement.style.setProperty("--ios-safe-bottom", `${mBot[1]}px`);
   }
 
   const QUESTIONS = window.THERMO_QUESTIONS || [];
@@ -969,27 +973,55 @@
     }
   }
 
-  function computeIosClipGeometry(rect, vw, vh) {
+  function buildIosMorphFacade(sourceEl, rect) {
+    const facade = document.getElementById("ios-morph-facade");
+    if (!facade) return null;
+    facade.innerHTML = "";
+    if (!sourceEl || !rect || rect.width < 24 || rect.height < 24) return null;
+    const clone = sourceEl.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.removeAttribute("onclick");
+    clone.classList.remove("ios-card-flying", "ios-card-landed");
+    clone.style.margin = "0";
+    clone.style.width = `${rect.width}px`;
+    clone.style.height = `${rect.height}px`;
+    clone.style.boxShadow = "none";
+    clone.style.borderColor = "transparent";
+    clone.style.background = "transparent";
+    clone.style.transform = "none";
+    clone.style.opacity = "1";
+    clone.style.pointerEvents = "none";
+    facade.appendChild(clone);
+    return facade;
+  }
+
+  function computeIosSurfaceMatrix(rect, vw, vh) {
     if (!rect || rect.width < 24 || rect.height < 24 || rect.bottom < 0 || rect.top > vh) {
-      const t = Math.round(vh * 0.14);
-      const l = Math.round(vw * 0.06);
+      const w = vw * 0.88;
+      const h = vh * 0.72;
+      const left = (vw - w) / 2;
+      const top = (vh - h) / 2;
       return {
-        inset: `inset(${t}px ${l}px ${t}px ${l}px round 28px)`,
-        fullInset: "inset(0px 0px 0px 0px round 0px)",
-        origin: "50% 50%",
+        tx: left,
+        ty: top,
+        sx: w / vw,
+        sy: h / vh,
+        cx: vw / 2,
+        cy: vh / 2,
         hasCard: false
       };
     }
-    const t = Math.max(0, Math.min(vh - 20, Math.round(rect.top)));
-    const l = Math.max(0, Math.min(vw - 20, Math.round(rect.left)));
-    const r = Math.max(0, Math.min(vw - 20, Math.round(vw - (rect.left + rect.width))));
-    const b = Math.max(0, Math.min(vh - 20, Math.round(vh - (rect.top + rect.height))));
-    const ox = Math.round(rect.left + rect.width / 2);
-    const oy = Math.round(rect.top + rect.height / 2);
+    const left = Math.max(0, Math.min(vw - 24, rect.left));
+    const top = Math.max(0, Math.min(vh - 24, rect.top));
+    const w = Math.max(24, Math.min(vw, rect.width));
+    const h = Math.max(24, Math.min(vh, rect.height));
     return {
-      inset: `inset(${t}px ${r}px ${b}px ${l}px round 22px)`,
-      fullInset: "inset(0px 0px 0px 0px round 0px)",
-      origin: `${ox}px ${oy}px`,
+      tx: left,
+      ty: top,
+      sx: w / vw,
+      sy: h / vh,
+      cx: left + w / 2,
+      cy: top + h / 2,
       hasCard: true
     };
   }
@@ -1018,23 +1050,49 @@
     isMorphing = true;
     qv.setAttribute("aria-hidden", "false");
     qv.style.transition = "none";
-    qv.classList.remove("morph-entered", "ios-pulling");
+    qv.classList.remove("morph-entered", "ios-pulling", "ios-morph-transparent");
     qv.classList.add("open", "is-morphing", "morph-entering");
 
     // Align active slide once at full viewport width
     scrollCarouselToIndex(session.index, false);
 
     if (IS_IOS_UI) {
-      // iOS App Store Today Card Transition: exact card clip-path expansion + spring lift
-      const geo = computeIosClipGeometry(rect, vw, vh);
-      if (canMorph && geo.hasCard) {
+      // Pure-GPU Shared-Surface + Card Facade Crossfade Morph (Zero clipped buttons, locked 120fps)
+      const layer = document.getElementById("ios-morph-layer");
+      const surf = document.getElementById("ios-morph-surface");
+      const m = computeIosSurfaceMatrix(rect, vw, vh);
+      const facade = m.hasCard && canMorph ? buildIosMorphFacade(sourceEl, rect) : null;
+
+      if (canMorph && m.hasCard) {
         sourceEl.classList.add("ios-card-flying");
       }
-      qv.style.transformOrigin = geo.origin;
-      qv.style.clipPath = geo.inset;
-      qv.style.webkitClipPath = geo.inset;
-      qv.style.transform = "translate3d(0px, 0px, 0) scale(0.955)";
-      qv.style.opacity = geo.hasCard ? "0.94" : "0";
+
+      if (layer && surf) {
+        const rx = m.hasCard ? Math.min(96, Math.round(22 / Math.max(0.15, m.sx))) : 34;
+        const ry = m.hasCard ? Math.min(130, Math.round(22 / Math.max(0.15, m.sy))) : 34;
+        layer.classList.add("active");
+        surf.style.transition = "none";
+        surf.style.borderRadius = `${rx}px / ${ry}px`;
+        surf.style.opacity = "1";
+        surf.style.transform = `translate3d(${m.tx.toFixed(1)}px, ${m.ty.toFixed(1)}px, 0) scale(${m.sx.toFixed(4)}, ${m.sy.toFixed(4)})`;
+        if (facade) {
+          facade.style.transition = "none";
+          facade.style.left = `${rect.left.toFixed(1)}px`;
+          facade.style.top = `${rect.top.toFixed(1)}px`;
+          facade.style.width = `${rect.width.toFixed(1)}px`;
+          facade.style.height = `${rect.height.toFixed(1)}px`;
+          facade.style.opacity = "1";
+          facade.style.transform = "translate3d(0px, 0px, 0) scale(1)";
+        }
+      }
+
+      // Quiz view blooms cleanly at crisp 1:1 typography inside the expanding card surface
+      const qdx = Math.round((m.cx - vw / 2) * 0.14);
+      const qdy = Math.round((m.cy - vh / 2) * 0.16) + 18;
+      qv.classList.add("ios-morph-transparent");
+      qv.style.transformOrigin = "50% 45%";
+      qv.style.transform = `translate3d(${qdx}px, ${qdy}px, 0) scale(0.945)`;
+      qv.style.opacity = "0";
       haptic(10, "light");
 
       requestAnimationFrame(() => {
@@ -1042,14 +1100,19 @@
           backdrop.classList.add("open");
           appEl.classList.add("behind-quiz");
 
-          qv.style.transition = [
-            "clip-path 0.46s cubic-bezier(0.19, 1, 0.22, 1)",
-            "-webkit-clip-path 0.46s cubic-bezier(0.19, 1, 0.22, 1)",
-            "transform 0.50s cubic-bezier(0.22, 1.07, 0.36, 1)",
-            "opacity 0.14s ease-out"
-          ].join(", ");
-          qv.style.clipPath = geo.fullInset;
-          qv.style.webkitClipPath = geo.fullInset;
+          if (surf) {
+            surf.style.transition = "transform 0.42s cubic-bezier(0.20, 1.04, 0.34, 1), border-radius 0.34s ease";
+            surf.style.transform = "translate3d(0px, 0px, 0) scale(1, 1)";
+            surf.style.borderRadius = "0px";
+          }
+          if (facade) {
+            const liftY = Math.max(-44, Math.min(24, Math.round(70 - rect.top) * 0.25));
+            facade.style.transition = "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease-out";
+            facade.style.transform = `translate3d(0px, ${liftY}px, 0) scale(1.06)`;
+            facade.style.opacity = "0";
+          }
+
+          qv.style.transition = "transform 0.38s cubic-bezier(0.20, 1.02, 0.34, 1) 0.05s, opacity 0.20s ease-out 0.06s";
           qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
           qv.style.opacity = "1";
 
@@ -1058,11 +1121,19 @@
 
           setTimeout(() => {
             if (!session.open) return;
-            qv.classList.remove("is-morphing");
+            qv.classList.remove("is-morphing", "ios-morph-transparent");
             qv.style.cssText = "";
+            if (layer) {
+              layer.classList.remove("active");
+              if (surf) surf.style.cssText = "";
+              if (facade) {
+                facade.style.cssText = "";
+                facade.innerHTML = "";
+              }
+            }
             isMorphing = false;
             hydrateWindowAround(session.index);
-          }, 510);
+          }, 445);
         });
       });
       return;
@@ -1109,7 +1180,8 @@
     const vh = Math.max(window.innerHeight || 640, 1);
 
     if (IS_IOS_UI) {
-      // Re-measure live source card so the closing view folds right back into its exact slot
+      const layer = document.getElementById("ios-morph-layer");
+      const surf = document.getElementById("ios-morph-surface");
       const liveCard = findLiveSourceCard();
       let liveRect = session.sourceRect;
       if (liveCard && typeof liveCard.getBoundingClientRect === "function") {
@@ -1118,23 +1190,44 @@
           liveRect = { top: r.top, left: r.left, width: r.width, height: r.height };
         }
       }
-      const geo = computeIosClipGeometry(liveRect, vw, vh);
+      const m = computeIosSurfaceMatrix(liveRect, vw, vh);
+      const facade = m.hasCard && liveCard ? buildIosMorphFacade(liveCard, liveRect) : null;
+
+      // Start surface from fullscreen OR seamlessly from user's current pull-down rect
+      if (layer && surf) {
+        layer.classList.add("active");
+        surf.style.transition = "none";
+        if (fromPullState) {
+          const ps = fromPullState.scale || 0.88;
+          const pty = Math.round((fromPullState.dy || 96) * 0.34);
+          const pl = (vw * (1 - ps)) / 2;
+          const pt = (vh * (1 - ps)) * 0.42 + pty;
+          surf.style.borderRadius = `${Math.round(fromPullState.radius || 34)}px`;
+          surf.style.transform = `translate3d(${pl.toFixed(1)}px, ${pt.toFixed(1)}px, 0) scale(${ps.toFixed(4)}, ${ps.toFixed(4)})`;
+        } else {
+          surf.style.borderRadius = "0px";
+          surf.style.transform = "translate3d(0px, 0px, 0) scale(1, 1)";
+        }
+        surf.style.opacity = "1";
+        if (facade) {
+          facade.style.transition = "none";
+          facade.style.left = `${liveRect.left.toFixed(1)}px`;
+          facade.style.top = `${liveRect.top.toFixed(1)}px`;
+          facade.style.width = `${liveRect.width.toFixed(1)}px`;
+          facade.style.height = `${liveRect.height.toFixed(1)}px`;
+          facade.style.opacity = "0";
+          facade.style.transform = "translate3d(0px, -14px, 0) scale(1.06)";
+        }
+      }
 
       qv.classList.remove("ios-pulling");
-      qv.classList.add("is-morphing");
+      qv.classList.add("is-morphing", "ios-morph-transparent");
       qv.style.transition = "none";
       qv.style.borderRadius = "";
       qv.style.boxShadow = "";
-      qv.style.transformOrigin = geo.origin;
       if (!fromPullState) {
-        qv.style.clipPath = geo.fullInset;
-        qv.style.webkitClipPath = geo.fullInset;
+        qv.style.transformOrigin = "50% 45%";
         qv.style.transform = "translate3d(0px, 0px, 0) scale(1)";
-      } else {
-        // Start clip-path cleanly from current pulled scale/radius
-        const pr = Math.max(0, Math.round(fromPullState.radius || 32));
-        qv.style.clipPath = `inset(0px 0px 0px 0px round ${pr}px)`;
-        qv.style.webkitClipPath = `inset(0px 0px 0px 0px round ${pr}px)`;
       }
       qv.style.opacity = "1";
 
@@ -1143,35 +1236,53 @@
       backdrop.style.opacity = "";
       backdrop.classList.remove("open");
 
+      const qdx = Math.round((m.cx - vw / 2) * 0.14);
+      const qdy = Math.round((m.cy - vh / 2) * 0.16) + 14;
+
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
-          qv.style.transition = [
-            "clip-path 0.38s cubic-bezier(0.32, 0.72, 0, 1)",
-            "-webkit-clip-path 0.38s cubic-bezier(0.32, 0.72, 0, 1)",
-            "transform 0.38s cubic-bezier(0.32, 0.72, 0, 1)",
-            "opacity 0.13s ease-in 0.25s"
-          ].join(", ");
-          qv.style.clipPath = geo.inset;
-          qv.style.webkitClipPath = geo.inset;
-          qv.style.transform = "translate3d(0px, 0px, 0) scale(0.965)";
+          // Quiz content cleanly fades out BEFORE the surface narrows -> ZERO clipped buttons!
+          qv.style.transition = "transform 0.18s ease-in, opacity 0.13s ease-in";
+          qv.style.transform = `translate3d(${qdx}px, ${qdy}px, 0) scale(0.94)`;
           qv.style.opacity = "0";
 
-          // Seamless handoff + elastic landing bounce on the source card
+          if (surf) {
+            const rx = m.hasCard ? Math.min(96, Math.round(22 / Math.max(0.15, m.sx))) : 34;
+            const ry = m.hasCard ? Math.min(130, Math.round(22 / Math.max(0.15, m.sy))) : 34;
+            surf.style.transition = "transform 0.36s cubic-bezier(0.28, 0.84, 0.22, 1), border-radius 0.30s ease, opacity 0.10s ease-in 0.27s";
+            surf.style.transform = `translate3d(${m.tx.toFixed(1)}px, ${m.ty.toFixed(1)}px, 0) scale(${m.sx.toFixed(4)}, ${m.sy.toFixed(4)})`;
+            surf.style.borderRadius = `${rx}px / ${ry}px`;
+            surf.style.opacity = m.hasCard ? "0.98" : "0";
+          }
+          if (facade) {
+            facade.style.transition = "transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) 0.12s, opacity 0.18s ease-out 0.12s";
+            facade.style.transform = "translate3d(0px, 0px, 0) scale(1)";
+            facade.style.opacity = "1";
+          }
+
           setTimeout(() => {
             if (liveCard) {
               liveCard.classList.remove("ios-card-flying");
               liveCard.classList.add("ios-card-landed");
-              setTimeout(() => liveCard.classList.remove("ios-card-landed"), 280);
+              setTimeout(() => liveCard.classList.remove("ios-card-landed"), 260);
             } else {
               document.querySelectorAll(".ios-card-flying").forEach((el) => el.classList.remove("ios-card-flying"));
             }
-          }, 270);
+          }, 305);
 
           setTimeout(() => {
             document.querySelectorAll(".ios-card-flying").forEach((el) => el.classList.remove("ios-card-flying"));
-            qv.classList.remove("open", "is-morphing", "morph-entering", "morph-entered", "ios-pulling");
+            qv.classList.remove("open", "is-morphing", "morph-entering", "morph-entered", "ios-pulling", "ios-morph-transparent");
             qv.setAttribute("aria-hidden", "true");
             qv.style.cssText = "";
+            if (layer) {
+              layer.classList.remove("active");
+              if (surf) surf.style.cssText = "";
+              if (facade) {
+                facade.style.cssText = "";
+                facade.innerHTML = "";
+              }
+            }
             isMorphing = false;
 
             if (!skipTabRefresh) {
@@ -1180,7 +1291,7 @@
               else if (currentMainTab === "search") renderSearchTab();
               else if (currentMainTab === "settings") renderSettingsPage();
             }
-          }, 400);
+          }, 385);
         });
       });
       return;
@@ -2415,7 +2526,7 @@
         <div class="preview-box md-content">${previewFormula}</div>
       </div>
 
-      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">v4.2.1${IS_IOS_UI ? " · iOS Liquid Glass" : ""} · ${QUESTIONS.length} 题</span></div>
+      <div class="settings-section-label"><span>数据与备份</span><span class="num-tab">${IS_IOS_UI ? "v4.2.2 · iOS Liquid Glass" : "v4.2.0"} · ${QUESTIONS.length} 题</span></div>
       <div class="settings-group">
         <div class="num-tab" style="font-size:12.5px; color:var(--text-muted); margin-bottom:12px;">
           已刷 ${st.practiced} 题 · 收藏 ${st.favCount} 题 · 笔记 ${st.noteCount} 题 · ${imgStatsText}

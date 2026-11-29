@@ -2334,7 +2334,8 @@ input, textarea {
 
 /* Default hidden on Android/Web; activated exclusively on iPhone/iOS */
 .ios-top-vignette,
-.dock-liquid-lens {
+.dock-liquid-lens,
+#ios-morph-layer {
   display: none;
 }
 
@@ -2343,6 +2344,8 @@ input, textarea {
    Activated only under html.ios-native (zero Android impact)
    ========================================================= */
 html.ios-native {
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--ios-safe-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--ios-safe-bottom, 0px));
   --lg-surface: rgba(255, 255, 255, 0.56);
   --lg-surface-strong: rgba(255, 255, 255, 0.72);
   --lg-lens-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(236, 244, 255, 0.64) 100%);
@@ -2371,6 +2374,11 @@ html.ios-native[data-theme="dark"] {
   --lg-pill-primary: linear-gradient(180deg, #2E9BFF 0%, #0A84FF 100%);
 }
 
+/* Hardware-Exact iPhone 17 Dynamic Island & Home Indicator Safe Areas */
+html.ios-native .screen {
+  padding: calc(10px + var(--safe-top)) 16px calc(106px + var(--safe-bottom));
+}
+
 /* Soft Dynamic Island / Status Bar Atmospheric Vignette */
 html.ios-native .ios-top-vignette {
   display: block;
@@ -2378,15 +2386,15 @@ html.ios-native .ios-top-vignette {
   top: 0;
   left: 0;
   right: 0;
-  height: calc(20px + env(safe-area-inset-top, 0px));
-  background: linear-gradient(180deg, var(--lg-vignette-from) 0%, var(--lg-vignette-mid) 65%, transparent 100%);
+  height: calc(14px + var(--safe-top));
+  background: linear-gradient(180deg, var(--lg-vignette-from) 0%, var(--lg-vignette-mid) 68%, transparent 100%);
   pointer-events: none;
   z-index: 35;
 }
 
 /* Authentic iOS 26 Floating Liquid Glass Capsule Dock with Sliding Lens */
 html.ios-native .floating-dock {
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(10px + var(--safe-bottom));
   height: 66px;
   padding: 5px;
   background: var(--lg-surface);
@@ -2504,7 +2512,7 @@ html.ios-native .quiz-hero-bar {
   left: 0;
   right: 0;
   z-index: 15;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) max(14px, calc((100% - 820px) / 2)) 11px max(18px, calc((100% - 820px) / 2));
+  padding: calc(8px + var(--safe-top)) max(14px, calc((100% - 820px) / 2)) 11px max(18px, calc((100% - 820px) / 2));
   background: var(--lg-surface);
   backdrop-filter: blur(32px) saturate(220%);
   -webkit-backdrop-filter: blur(32px) saturate(220%);
@@ -2539,7 +2547,7 @@ html.ios-native .glass-icon-btn.active {
 
 html.ios-native .quiz-progress-track {
   position: absolute;
-  top: calc(62px + env(safe-area-inset-top, 0px));
+  top: calc(58px + var(--safe-top));
   left: 0;
   right: 0;
   z-index: 16;
@@ -2548,14 +2556,14 @@ html.ios-native .quiz-progress-track {
 }
 
 html.ios-native .q-slide {
-  padding-top: calc(76px + env(safe-area-inset-top, 0px));
-  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  padding-top: calc(72px + var(--safe-top));
+  padding-bottom: calc(96px + var(--safe-bottom));
 }
 
 /* Floating Liquid Glass Bottom Quiz Capsule */
 html.ios-native .quiz-footer {
   position: absolute;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(10px + var(--safe-bottom));
   left: 0;
   right: 0;
   margin-left: auto;
@@ -2618,7 +2626,7 @@ html.ios-native .btn-collapse-mini {
 /* Detached Concentric iOS 26 Floating Liquid Glass Sheet Modal */
 html.ios-native .sheet-panel {
   width: min(calc(100% - 20px), 680px);
-  margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  margin-bottom: calc(10px + var(--safe-bottom));
   border-radius: 34px;
   padding: 12px 18px 20px;
   background: var(--lg-surface-strong);
@@ -2630,13 +2638,21 @@ html.ios-native .sheet-panel {
 
 /* Liquid Glass Toast & Lightbox Dock */
 html.ios-native .toast {
-  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(92px + var(--safe-bottom));
   background: var(--lg-surface-strong);
   color: var(--text);
   backdrop-filter: blur(32px) saturate(220%);
   -webkit-backdrop-filter: blur(32px) saturate(220%);
   border: 0.75px solid var(--lg-border);
   box-shadow: var(--lg-shadow), inset 0 1px 0.5px var(--lg-rim-top);
+}
+
+html.ios-native .lightbox-dock {
+  padding-bottom: calc(14px + var(--safe-bottom));
+}
+
+html.ios-native .lightbox-top {
+  padding-top: calc(10px + var(--safe-top));
 }
 
 html.ios-native .lb-btn {
@@ -2648,13 +2664,53 @@ html.ios-native .lb-btn {
 }
 
 /* =========================================================
-   iOS APP STORE TODAY-STYLE SILKY CARD OPEN & CLOSE MOTION
-   (120Hz ProMotion iPhone exclusive; Android fast path untouched)
+   iOS APP STORE SHARED-SURFACE + FACADE CROSSFADE MORPH
+   Pure GPU transform/opacity — zero clipped buttons, 120fps
    ========================================================= */
+html.ios-native #ios-morph-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 49;
+  pointer-events: none;
+  display: none;
+}
+
+html.ios-native #ios-morph-layer.active {
+  display: block;
+}
+
+html.ios-native #ios-morph-surface {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--surface);
+  transform-origin: 0 0;
+  box-shadow: 0 22px 58px rgba(15, 23, 42, 0.18);
+  will-change: transform, border-radius, opacity;
+}
+
+html.ios-native[data-theme="dark"] #ios-morph-surface {
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+}
+
+html.ios-native #ios-morph-facade {
+  position: fixed;
+  transform-origin: center center;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 22px;
+  will-change: transform, opacity;
+}
+
+html.ios-native #quiz-view.ios-morph-transparent {
+  background: transparent;
+}
+
 html.ios-native .syllabus-card,
 html.ios-native .quick-card,
 html.ios-native .hero-card {
-  transition: transform 0.28s cubic-bezier(0.22, 1.08, 0.36, 1), opacity 0.16s ease;
+  transition: transform 0.28s cubic-bezier(0.22, 1.08, 0.36, 1), opacity 0.12s ease;
   will-change: transform;
 }
 
@@ -2665,34 +2721,34 @@ html.ios-native .quick-card:active {
 
 html.ios-native .ios-card-flying {
   opacity: 0 !important;
-  transition: opacity 0.08s linear !important;
+  transition: none !important;
 }
 
 @keyframes iosCardLandSpring {
-  0% { transform: scale(0.968); }
+  0% { transform: scale(0.972); }
   55% { transform: scale(1.012); }
   100% { transform: scale(1); }
 }
 
 html.ios-native .ios-card-landed {
-  animation: iosCardLandSpring 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: iosCardLandSpring 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Frosted Glass Backdrop Blur behind the flying card */
 html.ios-native #quiz-backdrop {
-  background: rgba(15, 23, 42, 0.22);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  transition: opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  background: rgba(15, 23, 42, 0.20);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html.ios-native[data-theme="dark"] #quiz-backdrop {
-  background: rgba(0, 0, 0, 0.48);
+  background: rgba(0, 0, 0, 0.46);
 }
 
 /* Underlying Home feed gently recedes in depth as the card lifts toward you */
 html.ios-native .screen {
-  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   transform-origin: center center;
 }
 
@@ -2702,7 +2758,7 @@ html.ios-native #app.behind-quiz .screen.active {
 
 /* Floating Liquid Glass Dock smoothly glides down on open & springs back up on close */
 html.ios-native .floating-dock {
-  transition: transform 0.44s cubic-bezier(0.22, 1.06, 0.36, 1), opacity 0.24s ease;
+  transition: transform 0.42s cubic-bezier(0.22, 1.06, 0.36, 1), opacity 0.22s ease;
 }
 
 html.ios-native #app.behind-quiz .floating-dock {
@@ -2711,11 +2767,10 @@ html.ios-native #app.behind-quiz .floating-dock {
   pointer-events: none;
 }
 
-/* Flying Card Container: clip-path handles exact rounded corners cleanly */
 html.ios-native #quiz-view.is-morphing {
   border-radius: 0;
   border: none;
-  will-change: transform, clip-path, opacity;
+  will-change: transform, opacity;
 }
 
 html.ios-native #quiz-view.ios-pulling {
@@ -2726,36 +2781,35 @@ html.ios-native #quiz-view.ios-pulling .q-slide {
   overflow: hidden;
 }
 
-/* Smooth App Store staggered reveal of inner content during clip-path expansion */
 html.ios-native #quiz-view.morph-entering .quiz-hero-actions {
   opacity: 0;
-  transform: translate3d(0, -8px, 0) scale(0.92);
+  transform: translate3d(0, -6px, 0) scale(0.92);
 }
 
 html.ios-native #quiz-view.morph-entering .q-carousel {
-  opacity: 0.78;
-  transform: translate3d(0, 14px, 0);
+  opacity: 0.85;
+  transform: translate3d(0, 12px, 0);
 }
 
 html.ios-native #quiz-view.morph-entering .quiz-footer {
   opacity: 0;
-  transform: translate3d(0, 26px, 0) scale(0.94);
+  transform: translate3d(0, 22px, 0) scale(0.95);
 }
 
 html.ios-native #quiz-view.morph-entered .quiz-hero-actions {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
-  transition: opacity 0.24s ease 0.10s, transform 0.38s cubic-bezier(0.22, 1.08, 0.36, 1) 0.10s;
+  transition: opacity 0.22s ease 0.12s, transform 0.34s cubic-bezier(0.22, 1.06, 0.36, 1) 0.12s;
 }
 
 html.ios-native #quiz-view.morph-entered .q-carousel {
   opacity: 1;
   transform: translate3d(0, 0, 0);
-  transition: opacity 0.26s ease 0.04s, transform 0.42s cubic-bezier(0.19, 1, 0.22, 1) 0.04s;
+  transition: opacity 0.24s ease 0.06s, transform 0.36s cubic-bezier(0.19, 1, 0.22, 1) 0.06s;
 }
 
 html.ios-native #quiz-view.morph-entered .quiz-footer {
   opacity: 1;
   transform: translate3d(0, 0, 0) scale(1);
-  transition: opacity 0.24s ease 0.12s, transform 0.42s cubic-bezier(0.22, 1.08, 0.36, 1) 0.12s;
+  transition: opacity 0.22s ease 0.14s, transform 0.38s cubic-bezier(0.22, 1.06, 0.36, 1) 0.14s;
 }
