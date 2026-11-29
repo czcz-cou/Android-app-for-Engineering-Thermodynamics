@@ -20,59 +20,22 @@ def find_single(base: Path, pattern: str) -> Path:
         raise FileNotFoundError(f"Could not find {pattern} under {base}")
     return hits[0]
 
-def generate_app_icons(res_dir: Path):
-    """Generates crisp Material-style app icons for mdpi..xxxhdpi."""
-    sizes = {
-        "mipmap-mdpi": 48,
-        "mipmap-hdpi": 72,
-        "mipmap-xhdpi": 96,
-        "mipmap-xxhdpi": 144,
-        "mipmap-xxxhdpi": 192,
+def verify_app_icons(res_dir: Path):
+    """Validates committed custom launcher icons for mdpi..xxxhdpi (does not overwrite them)."""
+    expected = {
+        "mipmap-mdpi": (48, 48),
+        "mipmap-hdpi": (72, 72),
+        "mipmap-xhdpi": (96, 96),
+        "mipmap-xxhdpi": (144, 144),
+        "mipmap-xxxhdpi": (192, 192),
     }
-    # Render master at 512x512 with supersampling
-    M = 512
-    im = Image.new("RGBA", (M, M), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(im)
-
-    # Apple iOS style clean pure blue gradient (#0A84FF -> #0058D0)
-    for y in range(M):
-        t = y / (M - 1)
-        r = int(16 + (0 - 16) * t)
-        g = int(142 + (94 - 142) * t)
-        b = int(255 + (224 - 255) * t)
-        draw.line([(0, y), (M, y)], fill=(r, g, b, 255))
-
-    # Apply smooth squircle mask
-    mask = Image.new("L", (M, M), 0)
-    mdraw = ImageDraw.Draw(mask)
-    mdraw.rounded_rectangle((16, 16, M - 16, M - 16), radius=116, fill=255)
-    out = Image.new("RGBA", (M, M), (0, 0, 0, 0))
-    out.paste(im, (0, 0), mask)
-    d2 = ImageDraw.Draw(out)
-
-    # Minimal clean T-s dome & cycle curves in pure white & translucent mist
-    d2.line([(108, 392), (410, 392)], fill=(255, 255, 255, 165), width=10)
-    d2.line([(108, 392), (108, 112)], fill=(255, 255, 255, 165), width=10)
-    dome_pts = []
-    for i in range(41):
-        u = i / 40.0
-        x = 132 + u * 240
-        import math
-        y = 374 - 208 * math.exp(-((u - 0.48) ** 2) / 0.095)
-        dome_pts.append((x, y))
-    d2.line(dome_pts, fill=(255, 255, 255, 130), width=10, joint="curve")
-
-    # Crisp pure-white Rankine cycle line & nodes (zero orange!)
-    cycle_pts = [(186, 336), (186, 236), (295, 236), (368, 136), (368, 336), (186, 336)]
-    d2.line(cycle_pts, fill=(255, 255, 255, 255), width=14, joint="curve")
-    for px, py in [(186, 236), (295, 236), (368, 136), (368, 336)]:
-        d2.ellipse((px - 12, py - 12, px + 12, py + 12), fill=(255, 255, 255, 255))
-
-    for folder, px in sizes.items():
-        d = res_dir / folder
-        d.mkdir(parents=True, exist_ok=True)
-        resized = out.resize((px, px), Image.Resampling.LANCZOS)
-        resized.save(d / "ic_launcher.png", optimize=True)
+    for folder, size in expected.items():
+        icon_file = res_dir / folder / "ic_launcher.png"
+        if not icon_file.exists():
+            raise FileNotFoundError(f"Missing Android launcher icon: {icon_file}")
+        with Image.open(icon_file) as im:
+            if im.size != size:
+                raise ValueError(f"Unexpected icon size for {icon_file}: {im.size}, expected {size}")
 
 def prepare_web_assets(www_dir: Path):
     if www_dir.exists():
@@ -148,7 +111,7 @@ def main():
 
     res_dir = ANDROID_DIR / "res"
     assets_dir = ANDROID_DIR / "assets"
-    generate_app_icons(res_dir)
+    verify_app_icons(res_dir)
     prepare_web_assets(assets_dir / "www")
 
     # Step 1: aapt2 compile resources
