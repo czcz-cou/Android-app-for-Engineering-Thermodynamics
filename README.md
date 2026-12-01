@@ -2,8 +2,6 @@
 
 一款面向《工程热力学》考研与课程复习的**全离线原生 Android 刷题应用**（包名：`com.thermo.quizapp`，当前版本 `v4.2.0`）。
 
-> 同款 iOS 独立仓库：[iOS-app-for-Engineering-Thermodynamics](https://github.com/czcz-cou/iOS-app-for-Engineering-Thermodynamics)（适配 iPhone 17 / iOS 26 Liquid Glass；双端可通过「设置 → 导出/导入 JSON 备份」互通刷题进度与笔记）。
-
 ## 核心特性
 
 - **完整离线题库（547 题 + 103 张配图）**：涵盖第 3–12 章全套思考题/拓展题、附录考题池（选择/填空/问答/计算与证明/作图）及 150 分全真模拟卷。
