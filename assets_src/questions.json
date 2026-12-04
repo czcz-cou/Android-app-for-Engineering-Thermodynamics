@@ -914,11 +914,13 @@
     "page": 28,
     "stem": "$T$-$s$ 图上如何表示绝热过程的技术功 $w_{\\text{t}}$ 和膨胀功 $w$？",
     "options": [],
-    "answer": "利用理想气体绝热过程 $w = -\\Delta u$、$w_{\\text{t}} = -\\Delta h$，借助过终态等温线与过初态等容线/等压线所围面积分别表示 $w$ 与 $w_{\\text{t}}$。",
+    "answer": "对于理想气体绝热过程 $a\\text{-}b$（无论可逆与否），过初态 $a$ 作等温线，过终态 $b$ 作等容线和等压线分别交等温线于 $c$、$d$ 点，则技术功 $w_{\\text{t}}$ 可用等压线 $b\\text{-}d$ 下方面积 $bdgeb$ 表示，膨胀功 $w$ 可用等容线 $b\\text{-}c$ 下方面积 $bcfeb$ 表示。",
     "blanks": [],
-    "analysis": "对于理想气体绝热过程 1-2，由热力学第一定律有 $w = u_1 - u_2 = -\\Delta u$、$w_{\\text{t}} = h_1 - h_2 = -\\Delta h$。借助第 3 章思考题 8 的辅助可逆过程面积法：\n1. **表示膨胀功 $w$：** 过终态 2 作等温线，过初态 1 作等容线，两线交于辅助点 $a$（$u_a = u_2$），则等容线 1-$a$ 下方与 $s$ 轴围成的面积等于 $u_1 - u_a = u_1 - u_2 = w$（或过点 1 作等温线、过点 2 作等容线交于点 3，取等容线 3-2 下方面积）。\n2. **表示技术功 $w_{\\text{t}}$：** 过终态 2 作等温线，过初态 1 作等压线，两线交于辅助点 $b$（$h_b = h_2$），则等压线 1-$b$ 下方与 $s$ 轴围成的面积等于 $h_1 - h_b = h_1 - h_2 = w_{\\text{t}}$。",
+    "analysis": "对于理想气体绝热过程 $a\\text{-}b$（$q_{a\\text{-}b} = 0$），因理想气体的热力学能 $u$ 与焓 $h$ 均只是温度 $T$ 的单值函数，过初态 $a$ 作等温线，过终态 $b$ 作等容线和等压线分别交等温线于 $c$ 点和 $d$ 点（即 $T_a = T_c = T_d$，从而 $u_a = u_c$、$h_a = h_d$），无论过程 $a\\text{-}b$ 是否可逆，均可借助辅助可逆过程 $b\\text{-}c$ 和 $b\\text{-}d$ 在 $T$-$s$ 图上的面积表示其膨胀功与技术功（如下图所示）：\n\n1. **可逆绝热膨胀过程（图 (a)）：**\n过程 $a\\text{-}b$ 为定熵线（竖直实线）。由稳流与闭口热力学第一定律（$q_{a\\text{-}b} = 0$）：\n$$\\begin{aligned}\nw_{\\text{t},a\\text{-}b} &= q_{a\\text{-}b} - (h_b - h_a) = h_a - h_b = h_d - h_b = q_{b\\text{-}d} - w_{\\text{t},b\\text{-}d} = q_{b\\text{-}d} \\\\\nw_{a\\text{-}b} &= q_{a\\text{-}b} - (u_b - u_a) = u_a - u_b = u_c - u_b = q_{b\\text{-}c} - w_{b\\text{-}c} = q_{b\\text{-}c}\n\\end{aligned}$$\n（其中 $b\\text{-}d$ 为可逆定压过程故 $w_{\\text{t},b\\text{-}d} = 0$，$b\\text{-}c$ 为可逆定容过程故 $w_{b\\text{-}c} = 0$。）因此，可逆绝热过程 $a\\text{-}b$ 的技术功 $w_{\\text{t}}$ 可用面积 $bdgeb$ 表示，体积变化功（膨胀功）$w$ 可用面积 $bcfeb$ 表示。\n\n2. **不可逆绝热膨胀过程（图 (b)）：**\n因不可逆绝热过程存在熵产（$s_b > s_a$），过程线 $a\\text{-}b$ 用向右下方延伸的虚线表示。尽管过程不可逆，但 $q_{a\\text{-}b} = 0$ 且状态参数 $u_a = u_c$、$h_a = h_d$ 仅取决于初终态温度而与路径无关，故上述推导依然成立：\n$$\\begin{aligned}\nw_{\\text{t},a\\text{-}b} &= q_{a\\text{-}b} - (h_b - h_a) = h_a - h_b = h_d - h_b = q_{b\\text{-}d} - w_{\\text{t},b\\text{-}d} = q_{b\\text{-}d} \\\\\nw_{a\\text{-}b} &= q_{a\\text{-}b} - (u_b - u_a) = u_a - u_b = u_c - u_b = q_{b\\text{-}c} - w_{b\\text{-}c} = q_{b\\text{-}c}\n\\end{aligned}$$\n因此，不可逆绝热过程 $a\\text{-}b$ 的技术功 $w_{\\text{t}}$ 仍可用面积 $bdgeb$ 表示，体积变化功（膨胀功）$w$ 仍可用面积 $bcfeb$ 表示。",
     "stem_figs": [],
-    "ans_figs": [],
+    "ans_figs": [
+      "fig_ch5_think_12_ts.png"
+    ],
     "seq": 57
   },
   {
